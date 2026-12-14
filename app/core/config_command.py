@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import secrets
+import socket
 import sys
 from pathlib import Path
 
@@ -38,6 +41,12 @@ Usage:
                                      change one setting in place, keeping
                                      every comment; a running server applies
                                      it within seconds. Lists: [a, b] or a,b
+  port [--file path] <number|random> set the port the server and Docker use
+                                     (server.port and docker.host_port) in
+                                     config.yaml and, in a checkout, in
+                                     defaults.yaml, config.example.yaml and
+                                     .skill-origin.yaml. random picks a free
+                                     one in 20000-39999
   shell [--file path] [--format sh|bat] server|docker
                                      print one section as assignments for the
                                      scripts to read: sh (quoted, for eval) or
@@ -76,6 +85,10 @@ def run( arguments: list[ str ] ) -> None:
     set_parser.add_argument( "key" , help="section.key, e.g. server.public_url" )
     set_parser.add_argument( "value" , help="the new value" )
 
+    port = commands.add_parser( "port" , help="set the port the server and Docker use, everywhere" )
+    port.add_argument( "--file" , default="" , help="config file to change (default: the one in use)" )
+    port.add_argument( "port" , help="a port number, or random" )
+
     shell = commands.add_parser( "shell" , help="print one section as shell assignments" )
     shell.add_argument( "--file" , default="" , help="config file to read (default: the one in use)" )
     shell.add_argument( "--format" , choices=[ "sh" , "bat" ] , default="sh" , help="sh (single-quoted, for eval) or bat (plain key=value)" )
@@ -89,6 +102,7 @@ def run( arguments: list[ str ] ) -> None:
         "migrate": command_migrate ,
         "check": command_check ,
         "set": command_set ,
+        "port": command_port ,
         "shell": command_shell ,
     }[ args.command ]( args )
 
@@ -179,6 +193,96 @@ def command_set( args: argparse.Namespace ) -> None:
         config_schema.MODE_SCRIPTS: "used the next time the scripts run" ,
     }.get( key.mode , "takes effect when the server restarts" )
     print( f"set {key.path} in {path} -- {when}" )
+
+
+# The range scaffold.py picks a new project's port from; `config port random`
+# picks from the same one.
+PORT_RANDOM_RANGE = ( 20000 , 39999 )
+
+# The `port:` and `host_port:` lines in the committed files that carry the
+# project's port.
+PORT_LINE = re.compile( r"^([ \t]*(?:host_)?port:[ \t]*)\d+([ \t]*)$" , re.MULTILINE )
+
+# The committed files that carry the port, relative to a checkout's root, with
+# how many port lines each must have: server.port and docker.host_port in the
+# defaults and the example, the one port in the skill-origin record.
+PROJECT_PORT_FILES = (
+    ( Path( config.CONFIG_DIR_NAME ) / "defaults.yaml" , 2 ) ,
+    ( Path( config.CONFIG_DIR_NAME ) / config.EXAMPLE_FILE_NAME , 2 ) ,
+    ( Path( ".skill-origin.yaml" ) , 1 ) ,
+)
+
+
+def port_free( port: int ) -> bool:
+    """Whether nothing on this machine is listening on port."""
+    with socket.socket( socket.AF_INET , socket.SOCK_STREAM ) as probe:
+        try:
+            probe.bind( ( "127.0.0.1" , port ) )
+        except OSError:
+            return False
+    return True
+
+
+def command_port( args: argparse.Namespace ) -> None:
+    """Set server.port and docker.host_port together, everywhere the project
+    keeps them: config.yaml, and -- run from a checkout, which is where
+    scripts/run.sh runs it -- defaults.yaml, config.example.yaml and
+    .skill-origin.yaml, so a fresh clone and webserver-upgrade agree with it."""
+    from app.core import config_live , config_schema
+    from app.core.layout import PINNED , in_container
+
+    if args.port == "random":
+        low , high = PORT_RANDOM_RANGE
+        port = next( ( candidate for candidate in ( low + secrets.randbelow( high - low + 1 ) for _ in range( 50 ) ) if port_free( candidate ) ) , 0 )
+        if port == 0:
+            raise config.ConfigError( f"could not find a free port in {low}-{high}" )
+    else:
+        port = int( args.port ) if args.port.isdigit() else 0
+        if not 1 <= port <= 65535:
+            raise config.ConfigError( "the port must be a number from 1 to 65535, or random" )
+        if not port_free( port ):
+            print( f"note: something on this machine is already listening on {port}" )
+
+    # Check every committed file before writing any, so a file that does not
+    # look as expected leaves them all as they were.
+    rewrites: list[ tuple[ Path , str ] ] = []
+    for path , lines in PROJECT_PORT_FILES:
+        if not path.is_file():
+            continue
+        text = path.read_text( encoding="utf-8" )
+        found = len( PORT_LINE.findall( text ) )
+        if found != lines:
+            raise config.ConfigError( f"{path} should have {lines} port line(s), found {found}; nothing was changed" )
+        rewrites.append( ( path , PORT_LINE.sub( lambda match: f"{match.group( 1 )}{port}{match.group( 2 )}" , text ) ) )
+
+    if args.file:
+        path , exists = Path( args.file ) , True
+    else:
+        located , exists = config.locate()
+        path = Path( located )
+    if exists:
+        changes = {}
+        for name in ( "server.port" , "docker.host_port" ):
+            key = config_schema.schema_key( name )
+            if key is None:
+                raise config_live.UnknownSettingError( name )
+            changes[ key.path ] = config_schema.parse_value( key , str( port ) )
+        try:
+            raw = config_live.read_raw( path )
+        except OSError as error:
+            raise config.ConfigError( f"could not read {path}: {error.strerror}" ) from None
+        edited , unchanged = config_live.edit_changes( raw , changes , str( path ) , False )
+        if len( unchanged ) < len( changes ):
+            in_place = in_container() and str( path ) == PINNED.config_file
+            backup = Path( PINNED.app_dir ) / config.BACKUP_FILE_NAME if in_place else None
+            config_live.write_config_file( path , edited , in_place , backup )
+        print( f"port {port} in {path}" )
+    else:
+        print( f"no config.yaml yet: the next scripts/run.sh creates one with port {port}" )
+    for path , text in rewrites:
+        path.write_text( text , encoding="utf-8" )
+        print( f"port {port} in {path}" )
+    print( "Restart to use it: scripts/run.sh, or docker/run.sh for the container." )
 
 
 def command_example( args: argparse.Namespace ) -> None:

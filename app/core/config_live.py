@@ -179,6 +179,7 @@ def live_config( boot: Config , boot_file: config.File , file: config.File ) -> 
             quota_bytes_per_user=file.files.quota_bytes_per_user ,
             abandoned_upload_hours=file.files.abandoned_upload_hours ,
         ) ,
+        transfer_max_bytes=file.transfer.max_bytes ,
         backups=replace(
             boot.backups ,
             enabled=file.backups.enabled ,

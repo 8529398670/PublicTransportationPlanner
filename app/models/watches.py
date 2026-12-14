@@ -8,13 +8,17 @@ run); the watch goes with its trip.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from datetime import datetime , timedelta
 
 from app.core import encryption
-from app.core.db import BUCKET_TRIPS , BUCKET_WATCHES , Record , Store
+from app.core.db import BUCKET_TRIPS , BUCKET_WATCHES , Record , Store , Transaction
 from app.models import from_iso , to_iso , utc_now
+from app.models import trips  # noqa: F401 -- registers the trips part before this one: an import maps trip ids first
 from app.models import users
-from app.models.user_data import register_user_data_not_copied
+from app.models.transfer import BadBundleError
+from app.models.user_data import IDMap , PartReport , register_user_data_not_copied
+from app.models.users import User
 
 EVERY_HOURS_DEFAULT = 24
 EVERY_HOURS_MIN = 6
@@ -169,5 +173,65 @@ def sweep_watches( store: Store ) -> int:
     return store.delete_where( BUCKET_WATCHES , lambda key , record: record[ "user_id" ] not in accounts or record[ "trip_id" ] not in live )
 
 
-# A watch points at one of the original's saved trips; the copy starts without any.
-register_user_data_not_copied( "watches" , "a watch belongs to one saved trip of the original account: watch the copied trips again" )
+def export_watches( tx: Transaction , user: User , out: Any ) -> None:
+    """One line per watch of the account's, as its record is. The trips part
+    comes first and gives each trip a new id; a watch whose trip did not come
+    (soft-deleted, or skipped as a clash) is left out by the import."""
+    for _ , record in tx.all( BUCKET_WATCHES ):
+        if record[ "user_id" ] == user.id:
+            out.write( record )
+
+
+def import_watches( tx: Transaction , user: User , reader: Any , ids: IDMap , options: Any ) -> PartReport:
+    """Each watch given to user, pointing at its trip's new id from the id map
+    the trips part filled; a watch whose trip did not come is skipped. One
+    already switched on is made due now. Past WATCHES_MAX switched on, the
+    rest arrive switched off."""
+    report = PartReport()
+    now = utc_now()
+    on = sum( 1 for _ , record in tx.all( BUCKET_WATCHES ) if record[ "user_id" ] == user.id and record.get( "enabled" ) )
+    for line in reader:
+        trip_id , enabled = line.get( "trip_id" ) , line.get( "enabled" )
+        if not isinstance( trip_id , str ) or not isinstance( enabled , bool ):
+            raise BadBundleError( "watches: a watch needs a trip_id and enabled" )
+        hours = line.get( "every_hours" )
+        try:
+            if isinstance( hours , bool ) or not isinstance( hours , int ):
+                raise BadWatchError( "every_hours must be a whole number" )
+            hours = clean_every( hours )
+        except BadWatchError as error:
+            raise BadBundleError( f"watches: {error}" ) from None
+        last_error , last_run = line.get( "last_error" ) , line.get( "last_run" )
+        try:
+            ran = from_iso( last_run ) if isinstance( last_run , str ) else None
+        except ValueError:
+            raise BadBundleError( "watches: last_run is not a time" ) from None
+        new_trip = ids.get( "trips" , trip_id )
+        if new_trip is None:
+            report.skipped += 1
+            continue
+        if enabled and on >= WATCHES_MAX:
+            enabled = False
+        on += 1 if enabled else 0
+        watch = Watch(
+            id=encryption.url_token( 12 ) , user_id=user.id , trip_id=new_trip , enabled=enabled , every_hours=hours ,
+            last_run=ran , last_error=last_error[ :ERROR_MAX ] if isinstance( last_error , str ) else "" ,
+            next_run=now if enabled else None , created_at=now , updated_at=now ,
+        )
+        tx.put( BUCKET_WATCHES , watch.id , watch.to_record() )
+        report.copied += 1
+    return report
+
+
+def left_watches( tx: Transaction , user: User ) -> None:
+    """The account's watches go with its moved trips (AUTH-89), rather than
+    waiting for the hourly sweep to find them orphaned."""
+    tx.delete_where( BUCKET_WATCHES , lambda _key , record: record[ "user_id" ] == user.id )
+
+
+# A watch points at one of the original's saved trips; a copy starts without any. A move carries
+# them, pointing at the moved trips.
+register_user_data_not_copied(
+    "watches" , "a watch belongs to one saved trip of the original account: watch the copied trips again" ,
+    export=export_watches , import_=import_watches , left=left_watches ,
+)

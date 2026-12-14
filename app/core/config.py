@@ -284,6 +284,11 @@ class ProviderKeysSection:
 
 
 @dataclass
+class TransferSection:
+    max_bytes: int
+
+
+@dataclass
 class File:
     app: AppSection
     server: ServerSection
@@ -298,6 +303,7 @@ class File:
     journey: JourneySection
     providers: ProvidersSection
     provider_keys: ProviderKeysSection
+    transfer: TransferSection
     docker: DockerSection
 
 
@@ -319,6 +325,7 @@ SECTIONS: dict[ str , type ] = {
     "journey": JourneySection ,
     "providers": ProvidersSection ,
     "provider_keys": ProviderKeysSection ,
+    "transfer": TransferSection ,
     "docker": DockerSection ,
 }
 
@@ -542,6 +549,9 @@ class Config:
     instances: InstancesConfig = field( default_factory=InstancesConfig )
     webhooks: WebhooksConfig = field( default_factory=WebhooksConfig )
     files: FilesConfig = field( default_factory=FilesConfig )
+    # transfer.max_bytes: the largest account transfer bundle an import reads,
+    # as sent and unpacked (app/models/transfer.py).
+    transfer_max_bytes: int = 2147483648
 
     # secret.key, beside config_file: the one file besides the app directory
     # that a backup must include. secret_created is true when this run
@@ -990,6 +1000,7 @@ def validate( file: File ) -> list[ str ]:
         not file.files.enabled or server.body_limit_bytes >= FILE_CHUNK_BYTES ,
         f"server.body_limit_bytes must be at least {FILE_CHUNK_BYTES} while files.enabled is on: that is the size of one piece of an upload" ,
     )
+    check( file.transfer.max_bytes > 0 , "transfer.max_bytes must be positive" )
 
     check( file.places.geocoder_url == "" or file.places.geocoder_url.startswith( "https://" ) ,
            "places.geocoder_url must be empty or an https:// address" )
@@ -1289,6 +1300,7 @@ def build_config( file: File , path: Path , paths: "Paths" , secret_key: str ) -
             dir=paths.app_dir / STORAGE_DIR_NAME / FILES_DIR_NAME ,
             uploads_dir=paths.app_dir / UPLOADS_DIR_NAME ,
         ) ,
+        transfer_max_bytes=file.transfer.max_bytes ,
         backups=BackupsConfig(
             enabled=file.backups.enabled ,
             dir=paths.app_dir / BACKUPS_DIR_NAME ,

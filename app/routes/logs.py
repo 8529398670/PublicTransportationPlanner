@@ -446,16 +446,18 @@ def record_ui_events( request: Request , body: RecordUIEvents ) -> RecordUIEvent
 # ---------------------------------------------------------------------------
 
 
-def audit( request: Request , kind: str , message: str , detail: dict[ str , Any ] | None = None ) -> None:
+def audit( request: Request , kind: str , message: str , detail: dict[ str , Any ] | None = None , scope: str | None = None ) -> None:
     """Log an auth or admin action by whoever made this request. detail says
     what it touched: ids and names, never a credential. Never blocks. Who did
     it goes in the detail too (portal contract v3): an admin action by
-    ProjectPortal's key says so wherever the entry goes."""
+    ProjectPortal's key says so wherever the entry goes. scope is the log it
+    goes to when not the request's own: a control route acting inside an
+    instance (an account move, INST-46) writes there too."""
     actor = log_actor( actor_from( request ) )
     fields = actor_fields( actor )
     if fields is not None:
         detail = { **( detail or {} ) , **fields }
-    audit_as( request , actor , kind , logs.LEVEL_INFO , message , detail )
+    audit_as( request , actor , kind , logs.LEVEL_INFO , message , detail , scope )
 
 
 def webhook_actor( request: Request ) -> dict[ str , Any ] | None:
@@ -465,7 +467,8 @@ def webhook_actor( request: Request ) -> dict[ str , Any ] | None:
 
 
 def audit_as(
-    request: Request , actor: dict[ str , Any ] , kind: str , level: str , message: str , detail: dict[ str , Any ] | None = None
+    request: Request , actor: dict[ str , Any ] , kind: str , level: str , message: str , detail: dict[ str , Any ] | None = None ,
+    scope: str | None = None ,
 ) -> None:
     """audit for a request whose actor is not the signed-in one: a sign-in
     (nobody yet), or a failed one."""
@@ -482,7 +485,7 @@ def audit_as(
             ua=logs.truncate( request.headers.get( "user-agent" , "" ) , 300 ) ,
             msg=message ,
             detail=detail ,
-            scope=scope_from( request ) or "" ,
+            scope=( scope_from( request ) or "" ) if scope is None else scope ,
         )
     )
 

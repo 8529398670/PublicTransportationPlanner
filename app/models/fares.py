@@ -23,6 +23,7 @@ from typing import Any
 
 from app.core.db import BUCKET_FARE_OVERRIDES , Record , Store , Transaction
 from app.models import to_iso , utc_now
+from app.models.transfer import BadBundleError
 from app.models.user_data import PartReport , register_user_data
 from app.models.users import User
 
@@ -173,5 +174,51 @@ def copy_fares( tx: Transaction , from_user: User , to_user: User , ids: Any , o
     return report
 
 
+def export_fares( tx: Transaction , user: User , out: Any ) -> None:
+    """One line per country the account has its own fares for:
+    { country, currency, rates, updated_at }. The shared fares stay with the
+    instance."""
+    found = _countries( tx.get( BUCKET_FARE_OVERRIDES , key_for( user.id ) ) )
+    for code in sorted( found ):
+        out.write( { "country": code , ** found[ code ] } )
+
+
+def import_fares( tx: Transaction , user: User , reader: Any , ids: Any , options: Any ) -> PartReport:
+    """Each line given to user for a country they have no fares of their own
+    for, as copy_fares does; a country they already have is a clash and is
+    skipped. Checked as set_override checks."""
+    report = PartReport()
+    key = key_for( user.id )
+    target = tx.get( BUCKET_FARE_OVERRIDES , key ) or { "id": key , "user_id": user.id , "countries": {} , "updated_at": to_iso( utc_now() ) }
+    target.setdefault( "countries" , {} )
+    for line in reader:
+        try:
+            code , money , table = clean_country( str( line.get( "country" , "" ) ) ) , clean_currency( str( line.get( "currency" , "" ) ) ) , clean_rates( line.get( "rates" ) )
+        except ( BadFareError , AttributeError , TypeError , ValueError ):
+            raise BadBundleError( "fares: a line needs a country, a currency and rates" ) from None
+        if code in target[ "countries" ]:
+            report.skipped += 1
+            report.clash( code )
+            continue
+        if len( target[ "countries" ] ) >= COUNTRIES_MAX:
+            raise BadBundleError( f"fares: more than {COUNTRIES_MAX} countries" )
+        updated = line.get( "updated_at" )
+        target[ "countries" ][ code ] = { "currency": money , "rates": table , "updated_at": updated if isinstance( updated , str ) else to_iso( utc_now() ) }
+        report.copied += 1
+    if report.copied:
+        target[ "updated_at" ] = to_iso( utc_now() )
+        tx.put( BUCKET_FARE_OVERRIDES , key , target )
+    return report
+
+
+def left_fares( tx: Transaction , user: User ) -> None:
+    """The account's own fares go with it (AUTH-89): they were its alone. The
+    shared fares (user_id null) stay."""
+    tx.delete( BUCKET_FARE_OVERRIDES , key_for( user.id ) )
+
+
 # "Duplicate a person" copies their own fares (never the shared ones).
-register_user_data( "fares" , copy_fares , not_mirrored="a setting, not data: each account keeps its own" )
+register_user_data(
+    "fares" , copy_fares , export=export_fares , import_=import_fares , left=left_fares ,
+    not_mirrored="a setting, not data: each account keeps its own" ,
+)
