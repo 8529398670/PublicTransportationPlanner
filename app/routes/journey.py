@@ -1,0 +1,234 @@
+"""The trip planner's API: plan a trip from every source at once, find the
+quickest way onto the transit network from a point, and say what rides and
+fares are usual where you stand.
+
+Planning only reads: nothing is stored until the person saves a trip
+(app/routes/trips.py).
+"""
+from __future__ import annotations
+
+from typing import Annotated , ClassVar , Literal
+
+import msgspec
+from msgspec import Meta
+from starlette.requests import Request
+
+from app.apidocs import QUERY , Reply , route
+from app.apidocs import Request as RequestType
+from app.journey import compose , fares , road
+from app.journey.model import MODES , Place
+from app.journey.setup import sources_for
+from app.journey.shapes import CostOut , ItineraryOut , LegOut , PlaceOut , itinerary_out
+from app.routes.helpers import Refused
+
+Mode = Literal[ tuple( MODES ) ]  # type: ignore[valid-type]
+Sort = Literal[ "fastest" , "cheapest" , "transfers" , "informal" ]
+Lat = Annotated[ float , Meta( ge=-90 , le=90 , extra={ "error": "lat must be between -90 and 90" } ) ]
+Lon = Annotated[ float , Meta( ge=-180 , le=180 , extra={ "error": "lon must be between -180 and 180" } ) ]
+
+
+class PlaceIn( RequestType ):
+    """A point on the trip: where you start, stop on the way, or end."""
+
+    lat: Lat
+    lon: Lon
+    name: Annotated[ str , Meta( max_length=200 , extra={ "error": "name must be at most 200 characters" } ) ] = ""
+
+
+class FixedIn( RequestType ):
+    """A leg you have already decided on, between points[gap] and points[gap + 1]."""
+
+    gap: Annotated[ int , Meta( ge=0 , le=10 , extra={ "error": "gap must be 0-10" } ) ]
+    mode: Mode
+    minutes: Annotated[ float , Meta( gt=0 , le=20160 , extra={ "error": "minutes must be more than 0 and at most 20160" } ) ] | None = None
+    amount: Annotated[ float , Meta( ge=0 , extra={ "error": "amount must not be negative" } ) ] | None = None
+    currency: Annotated[ str , Meta( max_length=3 , pattern="^([A-Z]{3})?$" , extra={ "error": "currency must be a 3-letter code" } ) ] = ""
+    cash: bool = False
+    notes: Annotated[ str , Meta( max_length=500 , extra={ "error": "notes must be at most 500 characters" } ) ] = ""
+
+
+class PlanRequest( RequestType ):
+    points: Annotated[ list[ PlaceIn ] , Meta( min_length=2 , max_length=11 , extra={ "error": "points must hold 2-11 places" } ) ]
+    fixed: Annotated[ list[ FixedIn ] , Meta( max_length=10 ) ] = []
+    when: Annotated[ str , Meta( max_length=40 , description="ISO 8601 time; empty for now." ) ] = ""
+    arrive_by: bool = False
+    modes: Annotated[ list[ Mode ] , Meta( max_length=40 , description="Modes you are willing to use; empty for all." ) ] = []
+    hail: Annotated[ list[ Mode ] , Meta( max_length=12 , description="Rides to offer for road legs, preferred first; empty for what is usual there." ) ] = []
+    max_access_minutes: Annotated[ int , Meta( ge=5 , le=240 , extra={ "error": "max_access_minutes must be 5-240" } ) ] = 60
+    max_walk_minutes: Annotated[ int , Meta( ge=1 , le=90 , extra={ "error": "max_walk_minutes must be 1-90" } ) ] = 20
+    sort: Sort = "fastest"
+    count: Annotated[ int , Meta( ge=1 , le=12 , extra={ "error": "count must be 1-12" } ) ] = 6
+    main: Annotated[ Literal[ "" , "train" , "bus" , "ferry" ] , Meta( description=(
+        "The long ride you want: its nearest stations at each end are found, and the way to and from them planned "
+        "with every other mode (local bus, ride, walk). Empty for no preference." ) ) ] = ""
+
+
+class ProblemOut( Reply ):
+    api_name: ClassVar[ str ] = "JourneyProblem"
+    source: str
+    message: str
+
+
+class GapOut( Reply ):
+    """One stretch of the trip, between two of its points, and the ways found to cover it."""
+
+    api_name: ClassVar[ str ] = "JourneyGap"
+    origin: PlaceOut
+    destination: PlaceOut
+    fixed: bool
+    itineraries: list[ ItineraryOut ]
+
+
+class PlanReply( Reply ):
+    gaps: list[ GapOut ]
+    trip: ItineraryOut | None
+    problems: list[ ProblemOut ]
+
+
+def _check_when( value: str ) -> str:
+    if not value:
+        return ""
+    from app.journey.geo import iso , parse_time
+    try:
+        moment = parse_time( value )
+    except ValueError:
+        raise Refused( 400 , "when must be an ISO 8601 time" ) from None
+    if moment.tzinfo is None:
+        raise Refused( 400 , "when must include a time zone (Z or +hh:mm)" )
+    return iso( moment )
+
+
+def _ask( body: PlanRequest ) -> compose.Ask:
+    points = [ Place( name=p.name or f"{p.lat:.5f}, {p.lon:.5f}" , lat=p.lat , lon=p.lon ) for p in body.points ]
+    fixed = {}
+    for item in body.fixed:
+        if item.gap >= len( points ) - 1:
+            raise Refused( 400 , "fixed gap must be less than the number of points minus one" )
+        fixed[ item.gap ] = compose.Fixed( mode=item.mode , minutes=item.minutes , amount=item.amount , currency=item.currency ,
+                                           cash=item.cash , notes=item.notes )
+    return compose.Ask(
+        points=points , fixed=fixed , when=_check_when( body.when ) , arrive_by=body.arrive_by ,
+        modes=list( body.modes ) or list( MODES ) , hail=list( body.hail ) , max_access_minutes=body.max_access_minutes ,
+        max_walk_minutes=body.max_walk_minutes , sort=body.sort , count=body.count , main=body.main ,
+    )
+
+
+def _place_out( place: Place ) -> PlaceOut:
+    return PlaceOut( name=place.name , lat=place.lat , lon=place.lon , stop_id=place.stop_id )
+
+
+@route(
+    "POST /api/journey/plan" , summary="Plan a trip" , tag="Journey" ,
+    description="Plans a trip through its points with every source at once: transit timetables (Transitous, and HERE "
+    "or Google with a key), the whole way by road (taxi, rideshare, tuk-tuk, rental car...), and estimated flights, "
+    "with a ride to the nearest major stops when a point is off the network. Legs in fixed are planned around as given. "
+    "Times are UTC; costs are in the currency where each leg is paid, and estimate is true where nobody quoted a price." ,
+    mcp_note="Each gap's itineraries are best first by sort; trip joins the best of every gap. A leg's options are other "
+    "rides for the same stretch, already priced." ,
+    mcp="plan_journey" , read_only=True , errors=( 400 , ) ,
+)
+def plan_journey( request: Request , body: PlanRequest ) -> PlanReply:
+    ask = _ask( body )
+    plan = compose.plan( ask , sources_for( request ) )
+    return PlanReply(
+        gaps=[ GapOut( origin=_place_out( gap.origin ) , destination=_place_out( gap.destination ) , fixed=gap.fixed ,
+                       itineraries=[ itinerary_out( it ) for it in gap.itineraries ] ) for gap in plan.gaps ] ,
+        trip=itinerary_out( plan.trip ) if plan.trip else None ,
+        problems=[ ProblemOut( source=p.source , message=p.message ) for p in plan.problems ] ,
+    )
+
+
+class NetworkRequest( RequestType ):
+    lat: Lat
+    lon: Lon
+    name: Annotated[ str , Meta( max_length=200 ) ] = ""
+    modes: Annotated[ list[ Mode ] , Meta( max_length=40 ) ] = []
+    hail: Annotated[ list[ Mode ] , Meta( max_length=12 ) ] = []
+
+
+class StopOut( Reply ):
+    api_name: ClassVar[ str ] = "NetworkStop"
+    name: str
+    lat: float
+    lon: float
+    modes: list[ str ] = []
+
+
+class HubOut( Reply ):
+    api_name: ClassVar[ str ] = "NetworkHub"
+    stop: StopOut
+    leg: LegOut
+
+
+class NetworkReply( Reply ):
+    hubs: list[ HubOut ]
+    problem: str = ""
+
+
+@route(
+    "POST /api/journey/network" , summary="Ways onto the network" , tag="Journey" ,
+    description="From a point, the busiest transit stops in reach and the ride to each, quickest first: how to get "
+    "back onto the mainline from wherever you are." ,
+    mcp="ways_to_network" , read_only=True ,
+)
+def ways_to_network( request: Request , body: NetworkRequest ) -> NetworkReply:
+    from app.journey.geo import SourceError
+    place = Place( name=body.name or "Here" , lat=body.lat , lon=body.lon )
+    ask = compose.Ask( points=[ place , place ] , modes=list( body.modes ) or list( MODES ) , hail=list( body.hail ) )
+    try:
+        hubs = compose.to_network( sources_for( request ) , place , ask )
+    except SourceError as error:
+        return NetworkReply( hubs=[] , problem=f"transit stops unavailable: {error}" )
+    return NetworkReply( hubs=[ HubOut( stop=StopOut( **hub[ "stop" ] ) , leg=msgspec.convert( hub[ "leg" ] , LegOut ) )
+                                for hub in hubs ] )
+
+
+class LocalQuery( RequestType ):
+    lat: Annotated[ float , QUERY , Meta( ge=-90 , le=90 , extra={ "error": "lat must be between -90 and 90" } ) ] = 0.0
+    lon: Annotated[ float , QUERY , Meta( ge=-180 , le=180 , extra={ "error": "lon must be between -180 and 180" } ) ] = 0.0
+
+
+class RateOut( Reply ):
+    api_name: ClassVar[ str ] = "LocalRate"
+    mode: str
+    base: float
+    per_km: float
+    per_min: float
+    minimum: float
+
+
+class SampleOut( Reply ):
+    api_name: ClassVar[ str ] = "LocalSample"
+    mode: str
+    cost: CostOut
+
+
+class LocalReply( Reply ):
+    country: str
+    currency: str
+    apps: list[ str ]
+    common: list[ str ]
+    rides: list[ str ]
+    rates: list[ RateOut ]
+    sample_5km: list[ SampleOut ]
+
+
+@route(
+    "GET /api/journey/local" , summary="Local rides and fares" , tag="Journey" ,
+    description="What is usual at a point: its country and currency, the rideshare apps that work there, the informal "
+    "rides that are common (tuk-tuks, moto-taxis, shared taxis), and the fares used to estimate them." ,
+    mcp="local_rides" , read_only=True ,
+)
+def local_rides( request: Request , body: LocalQuery ) -> LocalReply:
+    sources = sources_for( request )
+    code = sources.road.country( body.lat , body.lon ) if sources.road.country else ""
+    currency , rates , apps , common = fares.country( code )
+    rides = list( road.default_hail( list( MODES ) , code ) )
+    samples = [ ( mode , fares.estimate( mode , 5000 , road.mode_seconds( mode , 600 , 5000 ) , code , sources.road.overrides.get( code ) ) )
+                for mode in rides ]
+    return LocalReply(
+        country=code , currency=currency , apps=list( apps ) , common=list( common ) , rides=rides ,
+        rates=[ RateOut( mode=mode , base=r.base , per_km=r.per_km , per_min=r.per_min , minimum=r.minimum ) for mode , r in rates.items() ] ,
+        sample_5km=[ SampleOut( mode=mode , cost=CostOut( amount=c.amount , currency=c.currency , estimate=c.estimate , cash=c.cash ) )
+                     for mode , c in samples if c ] ,
+    )
