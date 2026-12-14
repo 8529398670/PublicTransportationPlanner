@@ -121,14 +121,50 @@ const Plan = {
       },
     } );
     input.value = point.text || point.name || "";
-    const list = Dom.el( "div" , { class: "list-group plan-suggestions" } );
+    const listId = "plan-suggest-" + index;
+    const list = Dom.el( "div" , { class: "list-group plan-suggestions" , attrs: { id: listId , role: "listbox" } } );
     list.hidden = true;
-    input.addEventListener( "focus" , () => { this.active = index; } );
-    Dom.typed( input , () => this.suggest( input , list , index ) , 400 );
+    input.setAttribute( "role" , "combobox" );
+    input.setAttribute( "aria-autocomplete" , "list" );
+    input.setAttribute( "aria-controls" , listId );
+    input.setAttribute( "aria-expanded" , "false" );
+    // The suggestion box's own state: what it shows, which row the arrow
+    // keys are on, and a counter so a slow answer to an older search never
+    // replaces the answer to what is typed now.
+    const box = { input: input , list: list , index: index , places: [] , cursor: -1 , asked: 0 };
+    input.addEventListener( "focus" , () => {
+      this.active = index;
+      if ( box.places.length ) this.showSuggestions( box );
+    } );
+    input.addEventListener( "blur" , () => this.hideSuggestions( box ) );
+    Dom.typed( input , () => this.suggest( box ) , 220 );
+    input.addEventListener( "input" , () => {
+      this.points[ index ].text = input.value.trim();
+      box.cursor = -1;
+    } );
     input.addEventListener( "keydown" , ( event ) => {
-      if ( event.key === "Enter" ) {
+      const open = !list.hidden && box.places.length > 0;
+      if ( event.key === "ArrowDown" || event.key === "ArrowUp" ) {
+        if ( !box.places.length ) return;
         event.preventDefault();
-        this.resolve( input.value , index );
+        if ( list.hidden ) this.showSuggestions( box );
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        box.cursor = ( box.cursor + step + box.places.length + 1 ) % ( box.places.length + 1 );
+        if ( box.cursor === box.places.length ) box.cursor = -1;
+        this.markCursor( box );
+      } else if ( event.key === "Enter" ) {
+        event.preventDefault();
+        if ( open && box.cursor >= 0 ) this.choose( box , box.places[ box.cursor ] );
+        else if ( open && box.input.value.trim() === box.text ) this.choose( box , box.places[ 0 ] );
+        else {
+          this.hideSuggestions( box );
+          this.resolve( input.value , index );
+        }
+      } else if ( event.key === "Escape" && !list.hidden ) {
+        event.preventDefault();
+        this.hideSuggestions( box );
+      } else if ( event.key === "Tab" && open && box.cursor >= 0 ) {
+        this.choose( box , box.places[ box.cursor ] );
       }
     } );
     const buttons = [];
@@ -209,32 +245,131 @@ const Plan = {
     ] } );
   },
 
-  async suggest( input , list , index ) {
-    const text = input.value.trim();
-    this.points[ index ].text = text;
+  // Looks up what is typed so far: from three letters (Transitous answers
+  // nothing shorter), stops, stations and places come back mid-word.
+  async suggest( box ) {
+    const text = box.input.value.trim();
+    const ask = ++box.asked;
     if ( text.length < 3 || /^-?\d/.test( text ) || /^https?:/.test( text ) ) {
-      list.hidden = true;
+      box.places = [];
+      box.text = "";
+      this.hideSuggestions( box );
       return;
     }
+    if ( !box.places.length ) this.noteSuggestions( box , I18n.get( "plan.searching" ) );
     let found = [];
+    let failed = false;
     try {
-      const near = this.points.find( ( p ) => p.lat != null );
+      const near = this.points.find( ( p , i ) => i !== box.index && p.lat != null );
       const query = "?q=" + encodeURIComponent( text ) + ( near ? "&near_lat=" + near.lat + "&near_lon=" + near.lon : "" );
       found = ( await Api.request( "/api/places/search" + query ) ).places || [];
     } catch ( error ) {
-      found = [];
+      failed = true;
     }
-    const items = found.slice( 0 , 6 ).map( ( place ) => Dom.el( "button" , {
-      class: "list-group-item list-group-item-action small",
-      attrs: { type: "button" },
-      text: place.label || place.name,
-      on: { click: () => {
-        list.hidden = true;
-        this.set( index , { text: place.label || place.name , name: place.name , lat: place.lat , lon: place.lon } );
-      } },
-    } ) );
-    Dom.swap( list , ...items );
-    list.hidden = !items.length;
+    // Something newer was typed, or the row was redrawn, while this was asked.
+    if ( ask !== box.asked || !box.input.isConnected ) return;
+    box.places = found.slice( 0 , 8 );
+    box.text = text;
+    box.cursor = -1;
+    if ( !box.places.length ) {
+      this.noteSuggestions( box , I18n.get( failed ? "plan.search_failed" : "plan.no_matches" ) );
+      return;
+    }
+    this.drawSuggestions( box );
+  },
+
+  KIND_ICONS: { stop: "bi-sign-stop" , station: "bi-train-front" , address: "bi-house" , point: "bi-pin-map" },
+
+  drawSuggestions( box ) {
+    const words = box.text.toLowerCase().split( /\s+/ ).filter( Boolean );
+    const rows = box.places.map( ( place , i ) => {
+      const name = place.name || place.label;
+      const rest = ( place.label || "" ).startsWith( name ) ? place.label.slice( name.length ).replace( /^,\s*/ , "" ) : ( place.label !== name ? place.label : "" );
+      const lines = [ Dom.el( "div" , { class: "text-truncate" , children: this.highlight( name , words ) } ) ];
+      if ( rest ) lines.push( Dom.el( "div" , { class: "small text-body-secondary text-truncate" , text: rest } ) );
+      return Dom.el( "div" , {
+        class: "list-group-item list-group-item-action d-flex align-items-center gap-2 plan-suggestion",
+        attrs: { role: "option" , id: box.list.id + "-" + i , "aria-selected": "false" },
+        children: [
+          Dom.el( "i" , { class: "bi " + ( this.KIND_ICONS[ place.kind ] || "bi-geo-alt" ) + " text-body-secondary" , attrs: { "aria-hidden": "true" } } ),
+          Dom.el( "div" , { class: "flex-grow-1 min-w-0" , children: lines } ),
+        ],
+        on: {
+          // mousedown, not click, so the field keeps focus and its blur does
+          // not close the list before the pick lands.
+          mousedown: ( event ) => {
+            event.preventDefault();
+            this.choose( box , place );
+          },
+          mousemove: () => {
+            if ( box.cursor === i ) return;
+            box.cursor = i;
+            this.markCursor( box );
+          },
+        },
+      } );
+    } );
+    Dom.swap( box.list , ...rows );
+    this.showSuggestions( box );
+  },
+
+  // The name, with the parts that match what was typed in bold.
+  highlight( name , words ) {
+    const lower = name.toLowerCase();
+    const marks = new Array( name.length ).fill( false );
+    words.forEach( ( word ) => {
+      let at = lower.indexOf( word );
+      while ( at >= 0 ) {
+        for ( let k = at ; k < at + word.length ; k++ ) marks[ k ] = true;
+        at = lower.indexOf( word , at + word.length );
+      }
+    } );
+    const parts = [];
+    let i = 0;
+    while ( i < name.length ) {
+      let j = i;
+      while ( j < name.length && marks[ j ] === marks[ i ] ) j++;
+      const piece = name.slice( i , j );
+      parts.push( marks[ i ] ? Dom.el( "strong" , { text: piece } ) : document.createTextNode( piece ) );
+      i = j;
+    }
+    return parts;
+  },
+
+  noteSuggestions( box , text ) {
+    Dom.swap( box.list , Dom.el( "div" , { class: "list-group-item small text-body-secondary" , text: text } ) );
+    if ( document.activeElement === box.input ) this.showSuggestions( box );
+  },
+
+  markCursor( box ) {
+    Array.from( box.list.children ).forEach( ( row , i ) => {
+      const on = i === box.cursor;
+      row.classList.toggle( "active" , on );
+      row.setAttribute( "aria-selected" , on ? "true" : "false" );
+      if ( on ) row.scrollIntoView( { block: "nearest" } );
+    } );
+    if ( box.cursor >= 0 ) box.input.setAttribute( "aria-activedescendant" , box.list.id + "-" + box.cursor );
+    else box.input.removeAttribute( "aria-activedescendant" );
+  },
+
+  showSuggestions( box ) {
+    if ( !box.list.children.length ) return;
+    box.list.hidden = false;
+    box.input.setAttribute( "aria-expanded" , "true" );
+  },
+
+  hideSuggestions( box ) {
+    box.list.hidden = true;
+    box.cursor = -1;
+    box.input.setAttribute( "aria-expanded" , "false" );
+    box.input.removeAttribute( "aria-activedescendant" );
+  },
+
+  choose( box , place ) {
+    if ( !place ) return;
+    box.asked++;
+    this.hideSuggestions( box );
+    this.set( box.index , { text: place.label || place.name , name: place.name , lat: place.lat , lon: place.lon } );
   },
 
   async resolve( text , index ) {

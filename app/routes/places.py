@@ -59,7 +59,17 @@ def _search( request: Request , text: str , near: tuple[ float , float ] | None 
                 out.append( FoundPlace( name=place.name.split( "," )[ 0 ] , label=place.name , lat=place.lat , lon=place.lon , kind="address" ) )
         except geocode.GeocodeError:
             pass
-    return out[ :8 ]
+    # Transitous answers one row per platform or feed, so a big station can
+    # come back several times under the same label: keep the first of each.
+    seen: set[ str ] = set()
+    unique: list[ FoundPlace ] = []
+    for place in out:
+        key = place.label.strip().lower()
+        if key in seen:
+            continue
+        seen.add( key )
+        unique.append( place )
+    return unique[ :8 ]
 
 
 @route(

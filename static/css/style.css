@@ -931,6 +931,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   position: absolute; z-index: 1050; left: 0; right: 0; top: 100%;
   box-shadow: var(--app-shadow); max-height: 50vh; overflow-y: auto;
 }
+.plan-suggestion { cursor: pointer; }
+.plan-suggestion .min-w-0 { min-width: 0; }
 .plan-family-label { min-width: 4.5rem; }
 .trip-pin { background: none; border: 0; }
 .trip-pin-badge { box-shadow: var(--app-shadow-sm); font-size: 0.85rem; }

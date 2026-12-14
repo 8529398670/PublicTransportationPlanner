@@ -27,6 +27,6 @@ else
 	git commit -m "$NextCommitNumber"
 	git tag v1.0.$NextCommitNumber
 fi
-git remote add origin git@github-8529398670:8529398670/PublicTransportationPlaner.git
+git remote add origin git@github-8529398670:8529398670/PublicTransportationPlanner.git
 git push origin --tags --force
 git push origin master
