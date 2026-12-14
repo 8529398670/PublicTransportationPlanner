@@ -25,6 +25,22 @@ Then open **Plan a trip** (the first screen).
 
 Every change can be undone with Ctrl+Z.
 
+### Live status
+
+Rides show **On time**, **7 min late** or **Cancelled** where a live feed has them: Transitous' realtime data for buses, trains and metros that publish it, Amtraker for Amtrak trains leaving within a day and a half, and the flight schedule source for flights. Legs also show their train, bus or flight number, and the operator's fares page when it publishes one.
+
+### Best time to go
+
+The **Best time to go** card plans the same trip from many start times (every 30 minutes to every day, at most 24 times, within 31 days) and lays the departures out on one time line, marking the quickest, cheapest and simplest, each with **Plan this**. Transit is what changes with the time; road times have no traffic and flights are estimates unless a schedule source has a key.
+
+## Saved trips, watching and history
+
+- **Saved trips:** keep a planned trip under a name and open it again later.
+- **Watch** a saved trip: it is planned again every day (or as often as you choose, at least every 6 hours) and each check records the best time and cost of each kind of trip, flight and Amtrak fares when those sources have keys, and Amtrak delays. **History** shows it all as charts; **Check now** runs one at once.
+- **Prices & history:** log a price you saw (any ride: Amtrak, a bus, a flight; there is a **Log a price I saw** button on every timetabled leg) and see a route's **outlook**: typical price, low and high, the price by weeks before departure and by weekday, and a hint (**good price**, **high**, **wait**, or **not enough data** until a group has 8 prices).
+- **What I paid:** log fares you really paid (a **Log what I paid** button is on every ride). They build a history per country and ride, and suggest a rate for the Fares & rides screen.
+- **Fares & rides:** the rates taxis, tuk-tuks and other rides are estimated from, by country; replace any with what you really pay.
+
 ## Where the answers come from
 
 | Source | What | Key |
@@ -35,6 +51,12 @@ Every change can be undone with Ctrl+Z.
 | OSRM, Valhalla | Road time and line for taxi, rideshare, tuk-tuk, rental car legs | none |
 | OpenRouteService, GraphHopper, TomTom, HERE, Mapbox, Google | Road fallback when the free engines fail (`journey.keyed_road_fallback`) | their keys |
 | OurAirports (`app/journey/data/airports.csv`) | Airports with scheduled service; flights are estimated from distance, with links to Google Flights, Kayak and Skyscanner | none |
+| `app/journey/data/city_rates.yaml` | Official taxi meter rates in 16 cities (New York, London, Paris, Tokyo, Singapore, Sydney...) and official airport flat fares (JFK-Manhattan, CDG and Orly-Paris...), each with its source and the date it was checked. A taxi leg says which rate it used. | none |
+| [Amtraker](https://amtraker.com) | Live Amtrak train positions and delays (unofficial, from Amtrak's Track Your Train) | none |
+| [SerpApi](https://serpapi.com) Google Flights | Real flight fares and Google's low / typical / high rating for the day. The free plan has 250 searches a month: one search per plan at most, answers reused for 6 hours, and it rests when fewer than 25 are left. | `serpapi` |
+| [Travelpayouts](https://www.travelpayouts.com) (Aviasales data) | Flight fares from recent searches, a few days old (free, affiliate sign-up) | `travelpayouts` |
+| AeroDataBox (RapidAPI), Aviationstack | Real flight schedules and status: flight numbers and times instead of estimates | `aerodatabox`, `aviationstack` |
+| Parse.bot amtrak.com API | Amtrak fares for watched trips. Unofficial (it scrapes amtrak.com) and its request format is unverified until tried with a key. | `parsebot` |
 | `app/journey/fares.py` | Typical fares for taxis, rideshare, tuk-tuks, moto-taxis, shared taxis and rental cars in about 35 countries (local currency), price tiers elsewhere. Always marked as estimates; override them on the Fares screen. | none |
 
 Settings are under `journey:` and `providers:` in `config/config.yaml` (also the Settings screen).
@@ -49,13 +71,24 @@ scripts/run.sh manage import-provider-keys --from ~/Downloads/<the export>.json
 
 They become this server's shared keys (`provider_keys` in `config/config.yaml`, never committed). Delete the export file afterwards: it holds the keys in plain text.
 
+Or straight from the machine Backroad runs on, with nothing written to disk (`scripts/backroad_keys.py` runs inside Backroad's container and prints its keys as JSON for the importer):
+
+```bash
+ssh <backroad host> 'docker exec -i -w /app backroad-route-finder python -' < scripts/backroad_keys.py | scripts/run.sh manage import-provider-keys --from /dev/stdin
+```
+
+The schedule and price sources (SerpApi, Travelpayouts, AeroDataBox, Aviationstack, Parse.bot) take their keys on the same Account screen as the road engines, each with a **Test** button.
+
 ## How it works
 
 - `app/journey/compose.py`: plans each stretch from every source in parallel, the main-ride and off-network bridges, timing (rides back-scheduled to meet the first timetabled departure), de-duplication and ranking.
 - `app/journey/transitous.py`, `here_transit.py`, `google_transit.py`, `flights.py`, `road.py`: one module per source, each turning its answers into `app/journey/model.py`'s legs and itineraries.
 - `app/roads/`: the road engines and their keys (from Backroad Route Finder).
-- `app/routes/journey.py`, `places.py`: the API (`config/api.md`); every route is also an MCP tool (`plan_journey`, `ways_to_network`, `local_rides`, `search_places`, `resolve_place`).
-- `static/js/plan.js`, `tripmap.js`: the Plan screen and its map (Leaflet over OpenStreetMap tiles).
+- `app/live/`: the live and price sources (Amtraker, flight schedules, flight and Amtrak fares), keyed like the road engines (`kind: data`).
+- `app/journey/watching.py`, `app/models/observations.py`, `watches.py`, `outlook.py`: watched trips, what each check saw, and the price outlook; the `watch-trips` job runs due watches every 30 minutes.
+- `app/models/paid_fares.py`, `trips.py`, `fares.py`: what you paid, saved trips, your fare overrides.
+- `app/routes/journey.py`, `places.py`: the API (`config/api.md`); every route is also an MCP tool (`plan_journey`, `sweep_journey`, `ways_to_network`, `local_rides`, `search_places`, `resolve_place`, and the trips, watches, observations, paid-fares and fares tools).
+- `static/js/plan.js`, `sweep.js`, `tripmap.js`: the Plan screen, the best-time sweep and the map (Leaflet over OpenStreetMap tiles); `trips.js`, `history.js`, `paid.js`, `fares.js`: the other screens.
 
 Built from the python-webserver template: sign-in by login link, optional passwords and two-factor, everything stored encrypted in SQLite.
 
