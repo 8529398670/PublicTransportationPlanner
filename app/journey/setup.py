@@ -25,9 +25,26 @@ def _country( url: str , lat: float , lon: float ) -> str:
     return found or flights.country_near( ( lat , lon ) )
 
 
-def sources_for( request: Request ) -> Sources:
+def country_at( request: Request , lat: float , lon: float ) -> str:
+    """The ISO country code at a point ("" when it cannot be told)."""
     cfg = roads.get_config( request ).file.journey
-    access = roads.access_for( request )
+    return _country( cfg.transitous_url , round( lat , 2 ) , round( lon , 2 ) )
+
+
+def sources_for( request: Request ) -> Sources:
+    overrides: dict = {}
+    try:
+        from app.models import fares as fare_model
+        overrides = fare_model.overrides_for( request )
+    except ImportError:
+        overrides = {}
+    return sources_from( roads.get_config( request ).file.journey , roads.access_for( request ) , overrides )
+
+
+def sources_from( cfg , access: roads.Access , overrides: dict ) -> Sources:
+    """The composer's Sources from the journey config, the engines a person
+    may use and their fare overrides: what sources_for builds for a request,
+    and what a job (no request) builds for a person."""
     transitous_url = cfg.transitous_url
     timeout = float( cfg.timeout_s )
 
@@ -48,13 +65,6 @@ def sources_for( request: Request ) -> Sources:
     def country( lat: float , lon: float ) -> str:
         return _country( transitous_url , round( lat , 2 ) , round( lon , 2 ) )
 
-    overrides: dict = {}
-    try:
-        from app.models import fares as fare_model
-        overrides = fare_model.overrides_for( request )
-    except ImportError:
-        overrides = {}
-
     others = {}
     if cfg.here_transit and access.keys.get( "here" ):
         key = access.keys[ "here" ]
@@ -65,5 +75,11 @@ def sources_for( request: Request ) -> Sources:
     return Sources(
         transitous_url=transitous_url , others=others ,
         road=RoadContext( drive=drive , country=country , overrides=overrides ) ,
-        flights=bool( cfg.flights ) , timeout=timeout ,
+        flights=bool( cfg.flights ) , timeout=timeout , data_keys=_data_keys( access ) ,
     )
+
+
+def _data_keys( access: roads.Access ) -> dict[ str , str ]:
+    """The schedule and price sources (app/live) this person has a key for."""
+    from app.live.keys import data_ids
+    return { engine_id: access.keys[ engine_id ] for engine_id in data_ids() if access.keys.get( engine_id ) }

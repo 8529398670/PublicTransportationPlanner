@@ -1,0 +1,4 @@
+{"success":true,"currency":"usd","data":[
+ {"origin":"JFK","destination":"LAX","origin_airport":"JFK","destination_airport":"LAX","price":189,"airline":"B6","flight_number":"687",
+  "departure_at":"2026-12-20T06:00:00-05:00","transfers":0,"duration":375,"link":"/search/JFK2012LAX1?t=B6"},
+ {"origin":"NYC","destination":"LAX","price":240,"airline":"DL","flight_number":"400","departure_at":"2026-12-20T10:00:00-05:00","link":"/search/NYC2012LAX1"}]}

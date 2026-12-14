@@ -275,6 +275,12 @@ class ProviderKeysSection:
     mapbox: str
     google: str
     here: str
+    # Data sources of app/live (kind "data" engines).
+    aerodatabox: str
+    aviationstack: str
+    travelpayouts: str
+    serpapi: str
+    parsebot: str
 
 
 @dataclass

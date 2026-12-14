@@ -158,7 +158,7 @@ server:
   # make per window before getting 429s. Files the page loads (/js, /css,
   # /vendor, images) do not count: index.html alone pulls in over twenty.
   body_limit_bytes: 1048576        # 1 MiB [restart]
-  rate_limit_max: 120              # [live]
+  rate_limit_max: 600              # [live]
   rate_limit_window_seconds: 60    # [live]
 
   # Signing in and joining through an invite link have their own budget, out
@@ -345,6 +345,21 @@ places:
   # Empty switches place search off. [live]
   geocoder_url: "https://nominatim.openstreetmap.org"
 
+# The trip planner's sources. Transitous is the free, worldwide timetable
+# planner (trains, buses, metros, ferries, shared scooters); empty switches it
+# off. HERE and Google transit are asked as well when a HERE or Google key is
+# set among the road engines' keys. Flights are estimates with links to the
+# search sites. keyed_road_fallback lets a road leg ask the keyed engines
+# (which spend a quota) when OSRM and Valhalla both fail. timeout_s is how
+# long one source may take. [live]
+journey:
+  transitous_url: "https://api.transitous.org"
+  here_transit: true
+  google_transit: true
+  flights: true
+  keyed_road_fallback: true
+  timeout_s: 25
+
 # The road engines: routing services asked for the drive time, distance and
 # line of a taxi, rideshare, rental car or tuk-tuk leg of a trip. Everyone
 # enters their own API keys on the Settings screen (kept sealed on their
@@ -385,6 +400,12 @@ provider_keys:
   mapbox: ""
   google: ""
   here: ""
+  # Data sources (flight schedules, prices, Amtrak fares), not routing engines.
+  aerodatabox: ""
+  aviationstack: ""
+  travelpayouts: ""
+  serpapi: ""
+  parsebot: ""
 
 # [scripts] Read by docker/run.sh, which applies a change the next time it
 # runs. Edit these on the host: inside the container they are read-only.

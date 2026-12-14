@@ -91,6 +91,29 @@ class Option:
 
 
 @dataclass
+class Live:
+    """What is happening to a ride right now, from a live feed."""
+
+    state: str                          # on_time, late, early, cancelled, scheduled (no live data yet)
+    delay_minutes: float | None = None  # + late, - early
+    source: str = ""                    # transitous, amtraker, aerodatabox, aviationstack
+    updated: str = ""                   # ISO 8601, when the feed said so
+    note: str = ""
+
+
+def live_state( delay_minutes: float | None , cancelled: bool = False ) -> str:
+    if cancelled:
+        return "cancelled"
+    if delay_minutes is None:
+        return "scheduled"
+    if delay_minutes >= 3:
+        return "late"
+    if delay_minutes <= -3:
+        return "early"
+    return "on_time"
+
+
+@dataclass
 class Leg:
     mode: str
     origin: Place
@@ -112,6 +135,8 @@ class Leg:
     options: list[ Option ] = field( default_factory=list )
     notes: str = ""
     wait_before: float = 0.0   # time to allow before it starts: check-in, waiting for a ride
+    number: str = ""            # train, bus or flight number (tripShortName, AA123)
+    live: Live | None = None   # delays and cancellations from a live feed
 
     @property
     def family( self ) -> str:

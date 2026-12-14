@@ -1,0 +1,4 @@
+{"search_metadata":{"google_flights_url":"https://www.google.com/travel/flights?hl=en&curr=USD"},
+ "best_flights":[{"flights":[{"departure_airport":{"id":"JFK","time":"2026-12-20 06:00"},"arrival_airport":{"id":"LAX","time":"2026-12-20 09:30"},"airline":"JetBlue","flight_number":"B6 687","travel_class":"Economy"}],"price":199,"total_duration":330}],
+ "other_flights":[{"flights":[{"departure_airport":{"id":"JFK","time":"2026-12-20 08:00"},"airline":"Delta","flight_number":"DL 400"}],"price":175}],
+ "price_insights":{"lowest_price":175,"price_level":"low","typical_price_range":[200,320]}}

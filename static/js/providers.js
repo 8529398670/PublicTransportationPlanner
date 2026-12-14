@@ -95,6 +95,10 @@ const ProviderKeys = {
   about( engine ) {
     const parts = [ Dom.el( "div" , { class: "fw-semibold" , text: engine.name } ) ];
     if ( engine.free_tier ) parts.push( Dom.el( "div" , { class: "small text-body-secondary" , text: engine.free_tier } ) );
+    if ( engine.kind === "data" ) {
+      parts.push( Dom.el( "div" , { children: [ this.badge( "light" , "settings.engines_kind_data" ) ] } ) );
+      parts.push( Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "settings.engines_note_" + engine.id ) } ) );
+    }
     parts.push( Dom.el( "a" , {
       class: "small",
       text: I18n.get( engine.needs_key ? "settings.engines_get_key" : "settings.engines_site" ),
@@ -182,7 +186,10 @@ const ProviderKeys = {
     Dom.text( box , I18n.get( "settings.engines_testing" ) );
     box.className = "small mt-1 text-body-secondary";
     const reply = await Api.post( path );
-    if ( reply.ok ) {
+    if ( reply.ok && engine.kind === "data" ) {
+      Dom.text( box , this.fill( "settings.engines_test_failed" , { engine: engine.name , message: reply.message + " (" + reply.milliseconds + " ms)" } ) );
+      box.className = "small mt-1 text-success";
+    } else if ( reply.ok ) {
       Dom.text( box , this.fill( "settings.engines_test_ok" , {
         engine: engine.name, ms: reply.milliseconds,
         minutes: Math.round( reply.seconds / 60 ), km: ( reply.meters / 1000 ).toFixed( 1 ),

@@ -1,0 +1,8 @@
+{"pagination":{"limit":100,"offset":0,"count":2,"total":2},"data":[
+ {"flight_date":"2026-12-14","flight_status":"scheduled",
+  "departure":{"airport":"John F Kennedy","iata":"JFK","scheduled":"2026-12-14T10:00:00+00:00","estimated":"2026-12-14T10:20:00+00:00","actual":null,"delay":20},
+  "arrival":{"airport":"Los Angeles","iata":"LAX","scheduled":"2026-12-14T16:00:00+00:00","estimated":"2026-12-14T16:20:00+00:00","actual":null},
+  "airline":{"name":"Delta Air Lines","iata":"DL"},"flight":{"number":"400","iata":"DL400"}},
+ {"flight_date":"2026-12-13","flight_status":"landed",
+  "departure":{"iata":"JFK","scheduled":"2026-12-13T10:00:00+00:00","delay":null},"arrival":{"iata":"LAX","scheduled":"2026-12-13T16:00:00+00:00"},
+  "airline":{"name":"Delta Air Lines"},"flight":{"iata":"DL400"}}]}

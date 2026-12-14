@@ -1,0 +1,110 @@
+{
+ "66": [
+  {
+   "dataSource": "amtraker-v3",
+   "routeName": "Northeast Regional",
+   "trainNum": "66",
+   "trainNumRaw": "66",
+   "trainID": "66-13",
+   "lat": 39.953178840711814,
+   "lon": -75.18235193593465,
+   "trainTimely": "",
+   "heading": "N",
+   "origCode": "RNK",
+   "origName": "Roanoke",
+   "destCode": "BOS",
+   "destName": "Boston South",
+   "trainState": "Active",
+   "velocity": 12.0414476394653,
+   "statusMsg": " ",
+   "updatedAt": "2026-12-14T00:31:47-05:00",
+   "provider": "Amtrak",
+   "stations": [
+    {
+     "name": "Roanoke",
+     "code": "RNK",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T16:23:00-05:00",
+     "schDep": "2026-12-13T16:23:00-05:00",
+     "arr": "2026-12-13T16:23:00-05:00",
+     "dep": "2026-12-13T16:23:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    },
+    {
+     "name": "Lynchburg-Kemper Street",
+     "code": "LYH",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T17:37:00-05:00",
+     "schDep": "2026-12-13T17:40:00-05:00",
+     "arr": "2026-12-13T17:34:00-05:00",
+     "dep": "2026-12-13T17:40:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    },
+    {
+     "name": "Charlottesville",
+     "code": "CVS",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T18:51:00-05:00",
+     "schDep": "2026-12-13T19:01:00-05:00",
+     "arr": "2026-12-13T18:44:00-05:00",
+     "dep": "2026-12-13T19:01:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    },
+    {
+     "name": "Culpeper",
+     "code": "CLP",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T19:52:00-05:00",
+     "schDep": "2026-12-13T19:53:00-05:00",
+     "arr": "2026-12-13T19:56:00-05:00",
+     "dep": "2026-12-13T19:59:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    },
+    {
+     "name": "Manassas",
+     "code": "MSS",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T20:28:00-05:00",
+     "schDep": "2026-12-13T20:30:00-05:00",
+     "arr": "2026-12-13T20:33:00-05:00",
+     "dep": "2026-12-13T20:35:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    },
+    {
+     "name": "Alexandria",
+     "code": "ALX",
+     "tz": "America/New_York",
+     "bus": false,
+     "schArr": "2026-12-13T21:10:00-05:00",
+     "schDep": "2026-12-13T21:12:00-05:00",
+     "arr": "2026-12-13T21:10:00-05:00",
+     "dep": "2026-12-13T21:13:00-05:00",
+     "arrCmnt": "",
+     "depCmnt": "",
+     "status": "Departed",
+     "platform": ""
+    }
+   ]
+  }
+ ]
+}

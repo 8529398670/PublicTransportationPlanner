@@ -64,9 +64,10 @@ class Access:
         return "no API key yet: add your own on the Settings screen, or ask the owner for a shared one"
 
     def usable_ids( self , engine_ids: list[ str ] | None = None ) -> list[ str ]:
-        """The usable engines among engine_ids (default: all), free ones first,
+        """The usable road engines among engine_ids (default: all; data sources
+        are never routing engines), free ones first,
         each group in the order ENGINES lists them."""
-        wanted = list( ENGINES ) if engine_ids is None else [ engine_id for engine_id in engine_ids if engine_id in ENGINES ]
+        wanted = [ engine_id for engine_id in ( ENGINES if engine_ids is None else engine_ids ) if engine_id in ENGINES and ENGINES[ engine_id ].kind == "road" ]
         ready = [ engine_id for engine_id in wanted if self.usable( engine_id ) ]
         return sorted( ready , key=lambda engine_id: ENGINES[ engine_id ].needs_key )
 

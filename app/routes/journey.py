@@ -232,3 +232,87 @@ def local_rides( request: Request , body: LocalQuery ) -> LocalReply:
         sample_5km=[ SampleOut( mode=mode , cost=CostOut( amount=c.amount , currency=c.currency , estimate=c.estimate , cash=c.cash ) )
                      for mode , c in samples if c ] ,
     )
+
+
+# --- the best time to go -----------------------------------------------------------
+
+SWEEP_SAMPLES_MAX = 24
+SWEEP_DAYS_MAX = 31
+
+
+class SweepRequest( PlanRequest ):
+    until: Annotated[ str , Meta( max_length=40 , description="ISO 8601 time of the last departure (or arrival) to try." ) ] = ""
+    every_minutes: Annotated[ int , Meta( ge=15 , le=10080 , extra={ "error": "every_minutes must be 15-10080" } ) ] = 60
+
+
+class SweepOptionOut( Reply ):
+    """The best whole trip of one kind from one asked time, without its map lines."""
+
+    api_name: ClassVar[ str ] = "SweepOption"
+    kind: str
+    start: str
+    end: str
+    seconds: int
+    waiting_seconds: int
+    transfers: int
+    uncertain_seconds: int
+    costs: dict[ str , float ]
+    cost_usd: float
+    modes: list[ str ]
+    lines: list[ str ]
+
+
+class SweepSampleOut( Reply ):
+    api_name: ClassVar[ str ] = "SweepSample"
+    when: str
+    best: SweepOptionOut | None
+    kinds: list[ SweepOptionOut ]
+
+
+class SweepReply( Reply ):
+    samples: list[ SweepSampleOut ]
+    problems: list[ ProblemOut ]
+
+
+def _sweep_option( kind: str , it ) -> SweepOptionOut:
+    rides = [ leg for leg in it.legs if leg.family != "walk" ]
+    data = it.to_dict()
+    return SweepOptionOut(
+        kind=kind , start=data[ "start" ] , end=data[ "end" ] , seconds=data[ "seconds" ] , waiting_seconds=data[ "waiting_seconds" ] ,
+        transfers=data[ "transfers" ] , uncertain_seconds=data[ "uncertain_seconds" ] , costs=data[ "costs" ] ,
+        cost_usd=round( fares.in_usd( data[ "costs" ] ) , 2 ) , modes=[ leg.mode for leg in rides ] ,
+        lines=[ leg.line for leg in rides if leg.line ] ,
+    )
+
+
+@route(
+    "POST /api/journey/sweep" , summary="Find the best time to go" , tag="Journey" ,
+    description="Plans the same trip from every step between when and until (every every_minutes, at most "
+    f"{SWEEP_SAMPLES_MAX} times, within {SWEEP_DAYS_MAX} days) and answers, for each time, the best trip by sort and the "
+    "best of each kind (transit, the whole way by road, a flight), without map lines. Transit timetables are what "
+    "change with the time; road times have no traffic and flights are estimates. Plan the time you pick with plan_journey." ,
+    mcp="sweep_journey" , read_only=True , errors=( 400 , ) ,
+)
+def sweep_journey( request: Request , body: SweepRequest ) -> SweepReply:
+    from datetime import timedelta
+    from app.journey.geo import iso , now_iso , parse_time
+    ask = _ask( body )
+    start = parse_time( ask.when or now_iso() )
+    if not body.until:
+        raise Refused( 400 , "until is required" )
+    end = parse_time( _check_when( body.until ) )
+    if end <= start:
+        raise Refused( 400 , "until must be after when" )
+    if end - start > timedelta( days=SWEEP_DAYS_MAX ):
+        raise Refused( 400 , f"until must be within {SWEEP_DAYS_MAX} days of when" )
+    step = timedelta( minutes=body.every_minutes )
+    count = int( ( end - start ) / step ) + 1
+    if count > SWEEP_SAMPLES_MAX:
+        raise Refused( 400 , f"that is {count} times to try; at most {SWEEP_SAMPLES_MAX}: try less often or a shorter span" )
+    times = [ iso( start + step * i ) for i in range( count ) ]
+    samples , problems = compose.sweep( ask , sources_for( request ) , times )
+    return SweepReply(
+        samples=[ SweepSampleOut( when=s.when , best=_sweep_option( compose._kind( s.best ) , s.best ) if s.best else None ,
+                                  kinds=[ _sweep_option( kind , it ) for kind , it in s.kinds.items() ] ) for s in samples ] ,
+        problems=[ ProblemOut( source=p.source , message=p.message ) for p in problems ] ,
+    )

@@ -3111,6 +3111,1046 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Log a price you saw"
+      },
+      "description": "Keeps a price you saw for a route, so the outlook for that route can use it. currency, when left out, is the usual one where lat and lon are (US dollars without them). At most 50000 observations each (409).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The price, in the currency.",
+            "maximum": 1000000000.0,
+            "minimum": 0,
+            "type": "number"
+          },
+          "carrier": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 code the amount is in.",
+            "pattern": "^([A-Za-z]{3})?$",
+            "type": "string"
+          },
+          "destination": {
+            "description": "Where to.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "fare_class": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "lat": {
+            "description": "Where you are, to find the currency when currency is left out.",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lon": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "The kind of ride, one of the planner's modes (flight, rail, bus, ...).",
+            "enum": [
+              "walk",
+              "bike",
+              "scooter",
+              "rental_bike",
+              "car",
+              "rental_car",
+              "taxi",
+              "rideshare",
+              "tuk_tuk",
+              "moto_taxi",
+              "shared_taxi",
+              "hitch",
+              "bus",
+              "coach",
+              "rail",
+              "high_speed_rail",
+              "long_distance_rail",
+              "night_rail",
+              "subway",
+              "tram",
+              "cable",
+              "on_demand",
+              "ferry",
+              "boat",
+              "cruise",
+              "flight",
+              "other"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "number": {
+            "description": "Flight or train number.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "origin": {
+            "description": "Where from: a place name, or an airport or station code.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "travel_date": {
+            "description": "The day the trip is for, YYYY-MM-DD; empty when not known.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          },
+          "trip_id": {
+            "description": "The saved trip this belongs to, from trips_list.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "destination",
+          "mode",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "name": "observations_add",
+      "route": "POST /api/observations",
+      "title": "Log a price you saw"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a price you logged"
+      },
+      "description": "Move a price you logged to the bin. It can be restored for ten minutes; after that it is gone. What a check recorded cannot be deleted (400). observations_restore brings it back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "observation_id": {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id"
+        ],
+        "type": "object"
+      },
+      "name": "observations_delete",
+      "route": "POST /api/observations/{observation_id}/delete",
+      "title": "Delete a price you logged"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a price you logged, for many at once"
+      },
+      "description": "Runs observations_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "One entry per thing to change: its id, and any field that differs from shared.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "observation_id": {
+                  "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "observation_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "shared": {
+            "additionalProperties": false,
+            "description": "Fields every item gets, unless the item sets its own.",
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "observations_delete_bulk",
+      "route": "POST /api/bulk/observations/delete",
+      "title": "Delete a price you logged, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List what you saw and what checks recorded"
+      },
+      "description": "Your observations, newest first unless sorted, a page at a time: prices you logged (source seen), and what the checks of watched trips recorded. Filter by kind, source, route, mode, trip_id and q. next is the offset of the following page, or null on the last one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "description": "Default asc.",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "description": "Keep this kind: price, duration or delay."
+          },
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "Keep this kind of ride."
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Keep rows whose route, carrier, number or notes contain this, in any case.",
+            "type": "string"
+          },
+          "route": {
+            "description": "Keep this route, such as CMH→MDW, in any case.",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Field to sort the whole list by. Newest observed_at first when left out.",
+            "enum": [
+              "observed_at",
+              "travel_date",
+              "value",
+              "route",
+              "mode",
+              "created_at"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "Keep this source, such as seen for the prices you logged yourself, or watch.",
+            "type": "string"
+          },
+          "trip_id": {
+            "description": "Keep what was seen for this saved trip.",
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "observations_list",
+      "route": "GET /api/observations",
+      "title": "List what you saw and what checks recorded"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What your observations say about a route"
+      },
+      "description": "For one route (and ride, when given): how many observations, the typical (median), low and high (10th and 90th percentile) and latest. Prices (kind=price) also come by days ahead and by weekday of travel, with a hint whether the latest is a good price; durations (kind=duration) by hour of departure and weekday; delays (kind=delay) per train number.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "For prices, the currency to look at; the commonest when empty.",
+            "pattern": "^([A-Za-z]{3})?$",
+            "type": "string"
+          },
+          "kind": {
+            "default": "price",
+            "description": "price (the default), duration or delay.",
+            "enum": [
+              "price",
+              "duration",
+              "delay"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "description": "Only this kind of ride; empty for every one."
+          },
+          "route": {
+            "description": "Required: the route's key, as the observations show it: CMH→MDW, or place names joined by an arrow.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "observations_outlook",
+      "route": "GET /api/observations/outlook",
+      "title": "What your observations say about a route"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore a deleted price"
+      },
+      "description": "Bring back a price you deleted, while it is still in the bin.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "observation_id": {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id"
+        ],
+        "type": "object"
+      },
+      "name": "observations_restore",
+      "route": "POST /api/observations/{observation_id}/restore",
+      "title": "Restore a deleted price"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore a deleted price, for many at once"
+      },
+      "description": "Runs observations_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "One entry per thing to change: its id, and any field that differs from shared.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "observation_id": {
+                  "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "observation_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "shared": {
+            "additionalProperties": false,
+            "description": "Fields every item gets, unless the item sets its own.",
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "observations_restore_bulk",
+      "route": "POST /api/bulk/observations/restore",
+      "title": "Restore a deleted price, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a price you logged"
+      },
+      "description": "Changes the fields you give of a price you logged yourself; what is left out stays (an empty travel_date, carrier, number, fare_class or notes clears it). What a check recorded cannot be changed (400).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The price, in the currency.",
+            "maximum": 1000000000.0,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "carrier": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 code the amount is in.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destination": {
+            "description": "A place name, or an airport or station code.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fare_class": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "The kind of ride.",
+            "enum": [
+              "walk",
+              "bike",
+              "scooter",
+              "rental_bike",
+              "car",
+              "rental_car",
+              "taxi",
+              "rideshare",
+              "tuk_tuk",
+              "moto_taxi",
+              "shared_taxi",
+              "hitch",
+              "bus",
+              "coach",
+              "rail",
+              "high_speed_rail",
+              "long_distance_rail",
+              "night_rail",
+              "subway",
+              "tram",
+              "cable",
+              "on_demand",
+              "ferry",
+              "boat",
+              "cruise",
+              "flight",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observation_id": {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "type": "string"
+          },
+          "origin": {
+            "description": "A place name, or an airport or station code.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "travel_date": {
+            "description": "The day the trip is for, YYYY-MM-DD; empty when not known.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "observation_id"
+        ],
+        "type": "object"
+      },
+      "name": "observations_update",
+      "route": "POST /api/observations/{observation_id}/update",
+      "title": "Change a price you logged"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Log a fare you paid"
+      },
+      "description": "Adds a fare you paid. country may be left out when lat and lon say where it was; currency, when left out, is the usual one of the country (US dollars when there is no country). paid_on is today (UTC) when left out. At most 5000 each (409).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "What was paid, in the currency.",
+            "maximum": 1000000000.0,
+            "minimum": 0,
+            "type": "number"
+          },
+          "cash": {
+            "description": "Whether it was paid in cash.",
+            "type": "boolean"
+          },
+          "country": {
+            "description": "ISO 3166 alpha-2 country code, such as TH; empty when not known.",
+            "pattern": "^([A-Za-z]{2})?$",
+            "type": "string"
+          },
+          "currency": {
+            "description": "ISO 4217 code the amount is in.",
+            "pattern": "^([A-Za-z]{3})?$",
+            "type": "string"
+          },
+          "destination": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lat": {
+            "description": "Where it was paid, to find the country when country is left out.",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lon": {
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "meters": {
+            "description": "How far the ride went, in meters.",
+            "maximum": 20000000.0,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minutes": {
+            "description": "How long the ride took, in minutes.",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "The kind of ride, one of the planner's modes (taxi, rideshare, tuk_tuk, bus, ...).",
+            "enum": [
+              "walk",
+              "bike",
+              "scooter",
+              "rental_bike",
+              "car",
+              "rental_car",
+              "taxi",
+              "rideshare",
+              "tuk_tuk",
+              "moto_taxi",
+              "shared_taxi",
+              "hitch",
+              "bus",
+              "coach",
+              "rail",
+              "high_speed_rail",
+              "long_distance_rail",
+              "night_rail",
+              "subway",
+              "tram",
+              "cable",
+              "on_demand",
+              "ferry",
+              "boat",
+              "cruise",
+              "flight",
+              "other"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "paid_on": {
+            "description": "The day it was paid, YYYY-MM-DD.",
+            "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+            "type": "string"
+          },
+          "trip_id": {
+            "description": "The saved trip this was part of, from trips_list.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_add",
+      "route": "POST /api/paid-fares",
+      "title": "Log a fare you paid"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a paid fare"
+      },
+      "description": "Move one of your paid fares to the bin. It can be restored for ten minutes; after that it is gone. paid_fares_restore brings it back.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fare_id": {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fare_id"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_delete",
+      "route": "POST /api/paid-fares/{fare_id}/delete",
+      "title": "Delete a paid fare"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Delete a paid fare, for many at once"
+      },
+      "description": "Runs paid_fares_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "One entry per thing to change: its id, and any field that differs from shared.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fare_id": {
+                  "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fare_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "shared": {
+            "additionalProperties": false,
+            "description": "Fields every item gets, unless the item sets its own.",
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_delete_bulk",
+      "route": "POST /api/bulk/paid-fares/delete",
+      "title": "Delete a paid fare, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List the fares you paid"
+      },
+      "description": "The fares you logged as paid, newest paid_on first unless sorted, a page at a time. Filter by country, mode, and q (matches from, to and notes). next is the offset of the following page, or null on the last one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "description": "Keep the fares paid in this country.",
+            "pattern": "^([A-Za-z]{2})?$",
+            "type": "string"
+          },
+          "dir": {
+            "description": "Default asc.",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "Keep the fares paid for this kind of ride."
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Keep fares whose from, to or notes contain this, in any case.",
+            "type": "string"
+          },
+          "sort": {
+            "description": "Field to sort the whole list by. Newest paid_on first when left out.",
+            "enum": [
+              "paid_on",
+              "amount",
+              "mode",
+              "country",
+              "origin",
+              "destination",
+              "created_at"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "paid_fares_list",
+      "route": "GET /api/paid-fares",
+      "title": "List the fares you paid"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore a deleted paid fare"
+      },
+      "description": "Bring back a paid fare you deleted, while it is still in the bin.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fare_id": {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fare_id"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_restore",
+      "route": "POST /api/paid-fares/{fare_id}/restore",
+      "title": "Restore a deleted paid fare"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Restore a deleted paid fare, for many at once"
+      },
+      "description": "Runs paid_fares_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "One entry per thing to change: its id, and any field that differs from shared.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "fare_id": {
+                  "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fare_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "shared": {
+            "additionalProperties": false,
+            "description": "Fields every item gets, unless the item sets its own.",
+            "properties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_restore_bulk",
+      "route": "POST /api/bulk/paid-fares/restore",
+      "title": "Restore a deleted paid fare, for many at once"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "What your paid fares add up to"
+      },
+      "description": "For one country (or every country when empty), per kind of ride and currency: how many fares, the median amount, median per km (fares of 500 m or more) and per minute, the first and last day, a suggested rate in the shape of fares_set (to compare with the defaults), and the history of what was paid, oldest first, at most 200 points.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "description": "ISO 3166 alpha-2 country code; empty for every country.",
+            "pattern": "^([A-Za-z]{2})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "paid_fares_summary",
+      "route": "GET /api/paid-fares/summary",
+      "title": "What your paid fares add up to"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Change a paid fare"
+      },
+      "description": "Changes the fields you give of one of your paid fares; what is left out stays (an empty country or trip_id clears it; meters and minutes cannot be cleared, only changed).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "What was paid, in the currency.",
+            "maximum": 1000000000.0,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cash": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "country": {
+            "description": "ISO 3166 alpha-2 country code, such as TH; empty when not known.",
+            "pattern": "^([A-Za-z]{2})?$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "ISO 4217 code the amount is in.",
+            "pattern": "^[A-Za-z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destination": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fare_id": {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "type": "string"
+          },
+          "meters": {
+            "description": "How far the ride went, in meters.",
+            "maximum": 20000000.0,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minutes": {
+            "description": "How long the ride took, in minutes.",
+            "exclusiveMinimum": 0,
+            "maximum": 1000000.0,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "The kind of ride.",
+            "enum": [
+              "walk",
+              "bike",
+              "scooter",
+              "rental_bike",
+              "car",
+              "rental_car",
+              "taxi",
+              "rideshare",
+              "tuk_tuk",
+              "moto_taxi",
+              "shared_taxi",
+              "hitch",
+              "bus",
+              "coach",
+              "rail",
+              "high_speed_rail",
+              "long_distance_rail",
+              "night_rail",
+              "subway",
+              "tram",
+              "cable",
+              "on_demand",
+              "ferry",
+              "boat",
+              "cruise",
+              "flight",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paid_on": {
+            "description": "The day it was paid, YYYY-MM-DD.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trip_id": {
+            "description": "The saved trip this was part of, from trips_list.",
+            "maxLength": 64,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fare_id"
+        ],
+        "type": "object"
+      },
+      "name": "paid_fares_update",
+      "route": "POST /api/paid-fares/{fare_id}/update",
+      "title": "Change a paid fare"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": true,
         "title": "Plan a trip"
       },
@@ -3512,13 +4552,13 @@
         "readOnlyHint": false,
         "title": "Test a routing engine"
       },
-      "description": "Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered. Not cached, so it spends one request.",
+      "description": "Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered; a flight, train or price data source gets its cheapest call instead. Not cached, so it spends one request.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "engine": {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
-            "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
+            "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
             "type": "string"
           }
         },
@@ -3856,6 +4896,290 @@
       "name": "set_themes",
       "route": "POST /api/account/themes",
       "title": "Replace your own themes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Find the best time to go"
+      },
+      "description": "Plans the same trip from every step between when and until (every every_minutes, at most 24 times, within 31 days) and answers, for each time, the best trip by sort and the best of each kind (transit, the whole way by road, a flight), without map lines. Transit timetables are what change with the time; road times have no traffic and flights are estimates. Plan the time you pick with plan_journey.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "arrive_by": {
+            "type": "boolean"
+          },
+          "count": {
+            "default": 6,
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "every_minutes": {
+            "default": 60,
+            "maximum": 10080,
+            "minimum": 15,
+            "type": "integer"
+          },
+          "fixed": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "minimum": 0,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "cash": {
+                  "type": "boolean"
+                },
+                "currency": {
+                  "maxLength": 3,
+                  "pattern": "^([A-Z]{3})?$",
+                  "type": "string"
+                },
+                "gap": {
+                  "maximum": 10,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "minutes": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 20160,
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "mode": {
+                  "enum": [
+                    "walk",
+                    "bike",
+                    "scooter",
+                    "rental_bike",
+                    "car",
+                    "rental_car",
+                    "taxi",
+                    "rideshare",
+                    "tuk_tuk",
+                    "moto_taxi",
+                    "shared_taxi",
+                    "hitch",
+                    "bus",
+                    "coach",
+                    "rail",
+                    "high_speed_rail",
+                    "long_distance_rail",
+                    "night_rail",
+                    "subway",
+                    "tram",
+                    "cable",
+                    "on_demand",
+                    "ferry",
+                    "boat",
+                    "cruise",
+                    "flight",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "notes": {
+                  "maxLength": 500,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "gap",
+                "mode"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "hail": {
+            "description": "Rides to offer for road legs, preferred first; empty for what is usual there.",
+            "items": {
+              "enum": [
+                "bike",
+                "boat",
+                "bus",
+                "cable",
+                "car",
+                "coach",
+                "cruise",
+                "ferry",
+                "flight",
+                "high_speed_rail",
+                "hitch",
+                "long_distance_rail",
+                "moto_taxi",
+                "night_rail",
+                "on_demand",
+                "other",
+                "rail",
+                "rental_bike",
+                "rental_car",
+                "rideshare",
+                "scooter",
+                "shared_taxi",
+                "subway",
+                "taxi",
+                "tram",
+                "tuk_tuk",
+                "walk"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "main": {
+            "description": "The long ride you want: its nearest stations at each end are found, and the way to and from them planned with every other mode (local bus, ride, walk). Empty for no preference.",
+            "enum": [
+              "",
+              "train",
+              "bus",
+              "ferry"
+            ],
+            "type": "string"
+          },
+          "max_access_minutes": {
+            "default": 60,
+            "maximum": 240,
+            "minimum": 5,
+            "type": "integer"
+          },
+          "max_walk_minutes": {
+            "default": 20,
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "modes": {
+            "description": "Modes you are willing to use; empty for all.",
+            "items": {
+              "enum": [
+                "bike",
+                "boat",
+                "bus",
+                "cable",
+                "car",
+                "coach",
+                "cruise",
+                "ferry",
+                "flight",
+                "high_speed_rail",
+                "hitch",
+                "long_distance_rail",
+                "moto_taxi",
+                "night_rail",
+                "on_demand",
+                "other",
+                "rail",
+                "rental_bike",
+                "rental_car",
+                "rideshare",
+                "scooter",
+                "shared_taxi",
+                "subway",
+                "taxi",
+                "tram",
+                "tuk_tuk",
+                "walk"
+              ],
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "points": {
+            "items": {
+              "properties": {
+                "lat": {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                "lon": {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                "name": {
+                  "maxLength": 200,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 11,
+            "minItems": 2,
+            "type": "array"
+          },
+          "sort": {
+            "default": "fastest",
+            "enum": [
+              "fastest",
+              "cheapest",
+              "transfers",
+              "informal"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "ISO 8601 time of the last departure (or arrival) to try.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "when": {
+            "description": "ISO 8601 time; empty for now.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "type": "object"
+      },
+      "name": "sweep_journey",
+      "route": "POST /api/journey/sweep",
+      "title": "Find the best time to go"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Check a saved trip now"
+      },
+      "description": "Runs one check of one of your saved trips now, which can take half a minute, and answers what it recorded. Works for a trip that is not watched; for one that is, it also sets the watch's last run and next run.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "trip_id": {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id"
+        ],
+        "type": "object"
+      },
+      "name": "trips_check",
+      "route": "POST /api/trips/{trip_id}/check",
+      "title": "Check a saved trip now"
     },
     {
       "adminOnly": false,
@@ -4441,6 +5765,46 @@
                       },
                       "type": "array"
                     },
+                    "live": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "delay_minutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "note": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "enum": [
+                                "on_time",
+                                "late",
+                                "early",
+                                "cancelled",
+                                "scheduled"
+                              ],
+                              "type": "string"
+                            },
+                            "updated": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "state"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "locked": {
                       "type": "boolean"
                     },
@@ -4451,6 +5815,9 @@
                       "type": "string"
                     },
                     "notes": {
+                      "type": "string"
+                    },
+                    "number": {
                       "type": "string"
                     },
                     "operator": {
@@ -4648,6 +6015,32 @@
         "destructiveHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
+        "title": "Stop watching a saved trip"
+      },
+      "description": "Switches the watch of one of your saved trips off. What it recorded is kept.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "trip_id": {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id"
+        ],
+        "type": "object"
+      },
+      "name": "trips_unwatch",
+      "route": "POST /api/trips/{trip_id}/unwatch",
+      "title": "Stop watching a saved trip"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
         "title": "Rename a trip or edit its notes"
       },
       "description": "Gives one of your trips a new name and/or new notes; what is left out stays. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.",
@@ -4690,6 +6083,72 @@
       "name": "trips_update",
       "route": "POST /api/trips/{trip_id}/update",
       "title": "Rename a trip or edit its notes"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Watch a saved trip"
+      },
+      "description": "Has one of your saved trips checked every so often: its time and cost are planned again, and the fares of its flights and Amtrak trains and the delay of its train are looked up where a key allows, each time kept as observations. It is first checked within 30 minutes. At most 50 watched trips each (409).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "every_hours": {
+            "description": "Hours between checks, 6 or more. 24 when left out, or the watch's own when it has one.",
+            "maximum": 720,
+            "minimum": 6,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "trip_id": {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id"
+        ],
+        "type": "object"
+      },
+      "name": "trips_watch",
+      "route": "POST /api/trips/{trip_id}/watch",
+      "title": "Watch a saved trip"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List the trips you watch"
+      },
+      "description": "Your watches, the soonest due first: the saved trip, whether it is on, how often it is checked, when it last ran and what went wrong, and when it runs next. next is the offset of the following page, or null on the last one.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 200,
+            "description": "Rows to return. Default 200.",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Rows to skip: the next value of the previous page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "watches_list",
+      "route": "GET /api/watches",
+      "title": "List the trips you watch"
     },
     {
       "adminOnly": false,

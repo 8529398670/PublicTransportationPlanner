@@ -60,6 +60,7 @@ class EngineInfo( Reply ):
     signup_url: str
     free_tier: str
     backroads: str
+    kind: Annotated[ str , Meta( description="road: asked for drive routes. data: a flight, train or price source." ) ] = "road"
 
 
 class EnginesReply( Reply ):
@@ -93,7 +94,7 @@ def _engines( request: Request ) -> EnginesReply:
             using=origin.get( engine_id , "none" ) if engine.needs_key else "none" ,
             url_setting=f"providers.{engine.url_key}" if engine.url_key else "" ,
             url=access.urls.get( engine_id , "" ) , usable=usable , why_not="" if usable else access.why_not( engine_id ) ,
-            signup_url=engine.signup_url , free_tier=engine.free_tier , backroads=engine.backroads ,
+            signup_url=engine.signup_url , free_tier=engine.free_tier , backroads=engine.backroads , kind=engine.kind ,
         ) )
     return EnginesReply( engines=out )
 
@@ -155,6 +156,14 @@ def _test( access: Access , engine_id: str ) -> TestReply:
         return TestReply( ok=False , message=access.why_not( engine_id ) , milliseconds=0 , routes=0 , seconds=0 , meters=0 )
     engine = ENGINES[ engine_id ]
     began = time.monotonic()
+    if engine.kind == "data":
+        try:
+            message = engine.test( access.keys.get( engine_id , "" ) , access.timeout ) if engine.test else "answered"
+        except ProviderError as error:
+            return TestReply( ok=False , message=str( error ) , milliseconds=int( ( time.monotonic() - began ) * 1000 ) , routes=0 , seconds=0 , meters=0 )
+        except Exception as error:  # noqa: BLE001 -- the card shows it
+            return TestReply( ok=False , message=f"failed: {error.__class__.__name__}" , milliseconds=int( ( time.monotonic() - began ) * 1000 ) , routes=0 , seconds=0 , meters=0 )
+        return TestReply( ok=True , message=message , milliseconds=int( ( time.monotonic() - began ) * 1000 ) , routes=0 , seconds=0 , meters=0 )
     try:
         found = engine.fetch( TEST_POINTS , Ask() , access.keys.get( engine_id , "" ) , access.urls.get( engine_id , "" ) , access.timeout )
     except ProviderError as error:
@@ -171,7 +180,8 @@ def _test( access: Access , engine_id: str ) -> TestReply:
     "POST /api/providers/{engine}/test" , summary="Test a routing engine" ,
     tag="Settings" , mcp="routing_engine_test" ,
     description="Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key "
-    "your plans would use, and says whether it answered. Not cached, so it spends one request." ,
+    "your plans would use, and says whether it answered; a flight, train or price data source gets its "
+    "cheapest call instead. Not cached, so it spends one request." ,
 )
 def test_engine( request: Request , body: EngineOnly ) -> TestReply:
     return _test( access_for( request ) , body.engine )
@@ -188,6 +198,7 @@ class SharedEngine( Reply ):
     key_hint: Annotated[ str , Meta( description="The shared key's last four characters, while one is set." ) ]
     policy: Policy
     signup_url: str
+    kind: str = "road"
 
 
 class SharedReply( Reply ):
@@ -201,7 +212,7 @@ def _shared( request: Request ) -> SharedReply:
     return SharedReply( engines=[
         SharedEngine( id=engine_id , name=engine.name , needs_key=engine.needs_key , key_set=bool( shared.get( engine_id ) ) ,
                      key_hint=provider_keys.hint( shared[ engine_id ] ) if shared.get( engine_id ) else "" ,
-                     policy=policy[ engine_id ] , signup_url=engine.signup_url )  # type: ignore[arg-type]
+                     policy=policy[ engine_id ] , signup_url=engine.signup_url , kind=engine.kind )  # type: ignore[arg-type]
         for engine_id , engine in ENGINES.items() if engine.needs_key
     ] )
 

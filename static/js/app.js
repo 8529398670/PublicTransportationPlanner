@@ -318,6 +318,7 @@ const App = {
     if ( !me.viewing ) loading.push( Sessions.init() );
     if ( !me.viewing ) loading.push( ProviderKeys.init( me ) );
     Plan.init( me );
+    Sweep.init();
     loading.push( ViewLinks.init( me ) );
     About.init( me );
     loading.push( Instances.init( me ) );
@@ -329,6 +330,8 @@ const App = {
       loading.push( Files.init( me ) );
       loading.push( Trips.init( me ) );
       loading.push( Fares.init( me ) );
+      loading.push( PaidFares.init( me ) );
+      loading.push( PriceHistory.init( me ) );
     }
 
     if ( this.isAdmin( me ) && !inControl ) {

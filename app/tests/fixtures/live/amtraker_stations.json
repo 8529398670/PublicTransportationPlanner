@@ -1,0 +1,74 @@
+{
+ "RNK": {
+  "name": "Roanoke",
+  "code": "RNK",
+  "tz": "America/New_York",
+  "lat": 37.273185000038076,
+  "lon": -79.94179500039567,
+  "city": "Roanoke",
+  "state": "VA"
+ },
+ "LYH": {
+  "name": "Lynchburg-Kemper Street",
+  "code": "LYH",
+  "tz": "America/New_York",
+  "lat": 37.406438999521015,
+  "lon": -79.15693399986513,
+  "city": "Lynchburg",
+  "state": "VA"
+ },
+ "CVS": {
+  "name": "Charlottesville",
+  "code": "CVS",
+  "tz": "America/New_York",
+  "lat": 38.03148399992642,
+  "lon": -78.49168399997033,
+  "city": "Charlottesville",
+  "state": "VA"
+ },
+ "CLP": {
+  "name": "Culpeper",
+  "code": "CLP",
+  "tz": "America/New_York",
+  "lat": 38.472360000467255,
+  "lon": -77.99342100045273,
+  "city": "Culpeper",
+  "state": "VA"
+ },
+ "MSS": {
+  "name": "Manassas",
+  "code": "MSS",
+  "tz": "America/New_York",
+  "lat": 38.750084000320406,
+  "lon": -77.47257700026984,
+  "city": "Manassas",
+  "state": "VA"
+ },
+ "ALX": {
+  "name": "Alexandria",
+  "code": "ALX",
+  "tz": "America/New_York",
+  "lat": 38.80650300007892,
+  "lon": -77.06233000024325,
+  "city": "Alexandria",
+  "state": "VA"
+ },
+ "WAS": {
+  "name": "Washington Union",
+  "code": "WAS",
+  "tz": "America/New_York",
+  "lat": 38.8969930004283,
+  "lon": -77.00642200035293,
+  "city": "Washington",
+  "state": "DC"
+ },
+ "NYP": {
+  "name": "New York Penn",
+  "code": "NYP",
+  "tz": "America/New_York",
+  "lat": 40.75103800022871,
+  "lon": -73.99632699972983,
+  "city": "New York",
+  "state": "NY"
+ }
+}

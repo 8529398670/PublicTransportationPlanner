@@ -369,6 +369,11 @@
             "description": "Whether you have your own key for it.",
             "type": "boolean"
           },
+          "kind": {
+            "default": "road",
+            "description": "road: asked for drive routes. data: a flight, train or price source.",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -1018,6 +1023,16 @@
             },
             "type": "array"
           },
+          "live": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JourneyLive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "locked": {
             "type": "boolean"
           },
@@ -1028,6 +1043,9 @@
             "type": "string"
           },
           "notes": {
+            "type": "string"
+          },
+          "number": {
             "type": "string"
           },
           "operator": {
@@ -1082,6 +1100,39 @@
         "required": [
           "label",
           "url"
+        ],
+        "type": "object"
+      },
+      "JourneyLive": {
+        "properties": {
+          "delay_minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "on_time",
+              "late",
+              "early",
+              "cancelled",
+              "scheduled"
+            ],
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
         ],
         "type": "object"
       },
@@ -1963,6 +2014,520 @@
         ],
         "type": "object"
       },
+      "Observation": {
+        "properties": {
+          "cached": {
+            "description": "True when the source's price may be days old.",
+            "type": "boolean"
+          },
+          "carrier": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "days_ahead": {
+            "description": "Days from the day it was seen to the travel date; null without a travel date.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "depart_hour": {
+            "description": "Hour of departure, UTC, when known.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "fare_class": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "price, duration or delay.",
+            "type": "string"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "link": {
+            "description": "Where to book or look at it, when the source gave one.",
+            "type": "string"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "number": {
+            "description": "Flight or train number.",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "route": {
+            "description": "The route's key: from and to joined by an arrow, such as CMH→MDW or Columbus→Chicago.",
+            "type": "string"
+          },
+          "source": {
+            "description": "seen (your own sighting), watch, plan, or the service that quoted it.",
+            "type": "string"
+          },
+          "travel_date": {
+            "description": "The day the trip is for, YYYY-MM-DD, or empty.",
+            "type": "string"
+          },
+          "trip_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "description": "The amount for a price, seconds for a duration, minutes late for a delay (negative: early).",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cached",
+          "carrier",
+          "created_at",
+          "currency",
+          "days_ahead",
+          "depart_hour",
+          "destination",
+          "fare_class",
+          "id",
+          "kind",
+          "lat",
+          "link",
+          "lon",
+          "mode",
+          "notes",
+          "number",
+          "observed_at",
+          "origin",
+          "route",
+          "source",
+          "travel_date",
+          "trip_id",
+          "updated_at",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Outlook": {
+        "properties": {
+          "by_days_ahead": {
+            "description": "Prices only: median and count by days from seeing it to the travel date.",
+            "items": {
+              "$ref": "#/components/schemas/OutlookDaysAhead"
+            },
+            "type": "array"
+          },
+          "by_hour": {
+            "description": "Durations only: median and count by hour of departure.",
+            "items": {
+              "$ref": "#/components/schemas/OutlookHour"
+            },
+            "type": "array"
+          },
+          "by_number": {
+            "description": "Delays only: per train number, the median and the share more than 15 minutes late.",
+            "items": {
+              "$ref": "#/components/schemas/OutlookNumber"
+            },
+            "type": "array"
+          },
+          "by_weekday": {
+            "description": "Prices and durations: median and count by weekday of travel.",
+            "items": {
+              "$ref": "#/components/schemas/OutlookWeekday"
+            },
+            "type": "array"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "currency": {
+            "description": "The currency the prices are in; empty for durations and delays.",
+            "type": "string"
+          },
+          "high": {
+            "description": "The 90th percentile.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "hint": {
+            "description": "Prices only. good: the latest is below the 25th percentile of its days-ahead bucket (8 or more in it); high: above the 75th; wait: an earlier bucket (fewer days ahead) with 8 or more is cheaper by 5% or more; typical: enough data and none of those; else not_enough_data.",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OutlookLatest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "low": {
+            "description": "The 10th percentile.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "typical": {
+            "description": "The median: an amount, seconds, or minutes late.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "by_days_ahead",
+          "by_hour",
+          "by_number",
+          "by_weekday",
+          "count",
+          "currency",
+          "high",
+          "hint",
+          "kind",
+          "latest",
+          "low",
+          "mode",
+          "route",
+          "typical"
+        ],
+        "type": "object"
+      },
+      "OutlookDaysAhead": {
+        "properties": {
+          "bucket": {
+            "description": "Days from seeing it to the travel date: 0-6, 7-13, 14-27, 28-55 or 56+.",
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "median": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bucket",
+          "count",
+          "median"
+        ],
+        "type": "object"
+      },
+      "OutlookHour": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "hour": {
+            "description": "Hour of departure, UTC.",
+            "type": "integer"
+          },
+          "median": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "hour",
+          "median"
+        ],
+        "type": "object"
+      },
+      "OutlookLatest": {
+        "properties": {
+          "observed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "travel_date": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "observed_at",
+          "travel_date",
+          "value"
+        ],
+        "type": "object"
+      },
+      "OutlookNumber": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "late_share": {
+            "description": "The share of runs more than 15 minutes late, 0-1.",
+            "type": "number"
+          },
+          "median": {
+            "description": "Median minutes late.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "late_share",
+          "median",
+          "number"
+        ],
+        "type": "object"
+      },
+      "OutlookWeekday": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "median": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "weekday": {
+            "description": "Weekday of travel, 0 Monday to 6 Sunday.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "median",
+          "weekday"
+        ],
+        "type": "object"
+      },
+      "PaidFare": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "cash": {
+            "type": "boolean"
+          },
+          "country": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "meters": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minutes": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "paid_on": {
+            "type": "string"
+          },
+          "trip_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "cash",
+          "country",
+          "created_at",
+          "currency",
+          "destination",
+          "id",
+          "meters",
+          "minutes",
+          "mode",
+          "notes",
+          "origin",
+          "paid_on",
+          "trip_id",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "PaidFareHistoryPoint": {
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "paid_on": {
+            "type": "string"
+          },
+          "per_km": {
+            "description": "Per kilometre, when the distance was 500 m or more.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "paid_on",
+          "per_km"
+        ],
+        "type": "object"
+      },
+      "PaidFareSummary": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "distance_count": {
+            "description": "How many fares have a distance of 500 m or more.",
+            "type": "integer"
+          },
+          "first_paid_on": {
+            "type": "string"
+          },
+          "history": {
+            "description": "What was paid, oldest first, at most 200 (the latest).",
+            "items": {
+              "$ref": "#/components/schemas/PaidFareHistoryPoint"
+            },
+            "type": "array"
+          },
+          "last_paid_on": {
+            "type": "string"
+          },
+          "median_amount": {
+            "type": "number"
+          },
+          "median_per_km": {
+            "description": "Median of amount per kilometre over the fares that went 500 m or more.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "median_per_min": {
+            "description": "Median of amount per minute over the fares with minutes.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "rate": {
+            "$ref": "#/components/schemas/FareRate",
+            "description": "A suggested rate in the shape of the Fares screen. With 3 or more fares that have a distance, a least-squares fit of base + per_km x km; fewer, no base and the median per km. per_min is 0; minimum is the smallest paid."
+          }
+        },
+        "required": [
+          "count",
+          "currency",
+          "distance_count",
+          "first_paid_on",
+          "history",
+          "last_paid_on",
+          "median_amount",
+          "median_per_km",
+          "median_per_min",
+          "mode",
+          "rate"
+        ],
+        "type": "object"
+      },
       "PortalAccount": {
         "properties": {
           "display_name": {
@@ -2322,6 +2887,10 @@
             "description": "Whether a shared key is set.",
             "type": "boolean"
           },
+          "kind": {
+            "default": "road",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -2381,6 +2950,95 @@
             "type": "object"
           }
         ]
+      },
+      "SweepOption": {
+        "properties": {
+          "cost_usd": {
+            "type": "number"
+          },
+          "costs": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
+          "end": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "modes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "seconds": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "string"
+          },
+          "transfers": {
+            "type": "integer"
+          },
+          "uncertain_seconds": {
+            "type": "integer"
+          },
+          "waiting_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost_usd",
+          "costs",
+          "end",
+          "kind",
+          "lines",
+          "modes",
+          "seconds",
+          "start",
+          "transfers",
+          "uncertain_seconds",
+          "waiting_seconds"
+        ],
+        "type": "object"
+      },
+      "SweepSample": {
+        "properties": {
+          "best": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SweepOption"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/SweepOption"
+            },
+            "type": "array"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "best",
+          "kinds",
+          "when"
+        ],
+        "type": "object"
       },
       "Theme": {
         "description": "A color scheme on the Appearance screen. Colors are #rrggbb. Anything not given is worked out by static/js/theme.js at readable contrast.",
@@ -2859,6 +3517,39 @@
         ],
         "type": "object"
       },
+      "TripCheck": {
+        "properties": {
+          "error": {
+            "description": "What went wrong, empty when nothing did.",
+            "type": "string"
+          },
+          "note": {
+            "description": "Whether that was the trip's own time or the same weekday and time next week.",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "type": "array"
+          },
+          "recorded": {
+            "type": "integer"
+          },
+          "when": {
+            "description": "The time the trip was planned for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "note",
+          "observations",
+          "recorded",
+          "when"
+        ],
+        "type": "object"
+      },
       "TripSummary": {
         "properties": {
           "costs": {
@@ -3145,6 +3836,54 @@
           "show_banner",
           "user_id",
           "uses"
+        ],
+        "type": "object"
+      },
+      "Watch": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "every_hours": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_error": {
+            "description": "What went wrong in the last check, empty when nothing did.",
+            "type": "string"
+          },
+          "last_run": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_run": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trip_id": {
+            "type": "string"
+          },
+          "trip_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "every_hours",
+          "id",
+          "last_error",
+          "last_run",
+          "next_run",
+          "trip_id",
+          "trip_name"
         ],
         "type": "object"
       },
@@ -11261,6 +12000,370 @@
       },
       "x-feature": "files"
     },
+    "/api/bulk/observations/delete": {
+      "post": {
+        "description": "Runs POST /api/observations/{observation_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
+        "operationId": "post_api_bulk_observations_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "One entry per thing to change: its id, and any field that differs from shared.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "observation_id": {
+                          "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "observation_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "shared": {
+                    "additionalProperties": false,
+                    "description": "Fields every item gets, unless the item sets its own.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a price you logged, for many at once",
+        "tags": [
+          "Prices and history"
+        ],
+        "x-bulk-of": "POST /api/observations/{observation_id}/delete"
+      }
+    },
+    "/api/bulk/observations/restore": {
+      "post": {
+        "description": "Runs POST /api/observations/{observation_id}/restore once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
+        "operationId": "post_api_bulk_observations_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "One entry per thing to change: its id, and any field that differs from shared.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "observation_id": {
+                          "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "observation_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "shared": {
+                    "additionalProperties": false,
+                    "description": "Fields every item gets, unless the item sets its own.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Restore a deleted price, for many at once",
+        "tags": [
+          "Prices and history"
+        ],
+        "x-bulk-of": "POST /api/observations/{observation_id}/restore"
+      }
+    },
+    "/api/bulk/paid-fares/delete": {
+      "post": {
+        "description": "Runs POST /api/paid-fares/{fare_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
+        "operationId": "post_api_bulk_paid_fares_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "One entry per thing to change: its id, and any field that differs from shared.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "fare_id": {
+                          "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "fare_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "shared": {
+                    "additionalProperties": false,
+                    "description": "Fields every item gets, unless the item sets its own.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a paid fare, for many at once",
+        "tags": [
+          "Paid fares"
+        ],
+        "x-bulk-of": "POST /api/paid-fares/{fare_id}/delete"
+      }
+    },
+    "/api/bulk/paid-fares/restore": {
+      "post": {
+        "description": "Runs POST /api/paid-fares/{fare_id}/restore once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
+        "operationId": "post_api_bulk_paid_fares_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "items": {
+                    "description": "One entry per thing to change: its id, and any field that differs from shared.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "fare_id": {
+                          "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "fare_id"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "shared": {
+                    "additionalProperties": false,
+                    "description": "Fields every item gets, unless the item sets its own.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkReply"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Restore a deleted paid fare, for many at once",
+        "tags": [
+          "Paid fares"
+        ],
+        "x-bulk-of": "POST /api/paid-fares/{fare_id}/restore"
+      }
+    },
     "/api/bulk/trips/delete": {
       "post": {
         "description": "Runs POST /api/trips/{trip_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.",
@@ -13789,6 +14892,325 @@
         ]
       }
     },
+    "/api/journey/sweep": {
+      "post": {
+        "description": "Plans the same trip from every step between when and until (every every_minutes, at most 24 times, within 31 days) and answers, for each time, the best trip by sort and the best of each kind (transit, the whole way by road, a flight), without map lines. Transit timetables are what change with the time; road times have no traffic and flights are estimates. Plan the time you pick with plan_journey.",
+        "operationId": "post_api_journey_sweep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "arrive_by": {
+                    "type": "boolean"
+                  },
+                  "count": {
+                    "default": 6,
+                    "maximum": 12,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "every_minutes": {
+                    "default": 60,
+                    "maximum": 10080,
+                    "minimum": 15,
+                    "type": "integer"
+                  },
+                  "fixed": {
+                    "items": {
+                      "properties": {
+                        "amount": {
+                          "minimum": 0,
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "cash": {
+                          "type": "boolean"
+                        },
+                        "currency": {
+                          "maxLength": 3,
+                          "pattern": "^([A-Z]{3})?$",
+                          "type": "string"
+                        },
+                        "gap": {
+                          "maximum": 10,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "minutes": {
+                          "exclusiveMinimum": 0,
+                          "maximum": 20160,
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "mode": {
+                          "enum": [
+                            "walk",
+                            "bike",
+                            "scooter",
+                            "rental_bike",
+                            "car",
+                            "rental_car",
+                            "taxi",
+                            "rideshare",
+                            "tuk_tuk",
+                            "moto_taxi",
+                            "shared_taxi",
+                            "hitch",
+                            "bus",
+                            "coach",
+                            "rail",
+                            "high_speed_rail",
+                            "long_distance_rail",
+                            "night_rail",
+                            "subway",
+                            "tram",
+                            "cable",
+                            "on_demand",
+                            "ferry",
+                            "boat",
+                            "cruise",
+                            "flight",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "notes": {
+                          "maxLength": 500,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "gap",
+                        "mode"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
+                  "hail": {
+                    "description": "Rides to offer for road legs, preferred first; empty for what is usual there.",
+                    "items": {
+                      "enum": [
+                        "bike",
+                        "boat",
+                        "bus",
+                        "cable",
+                        "car",
+                        "coach",
+                        "cruise",
+                        "ferry",
+                        "flight",
+                        "high_speed_rail",
+                        "hitch",
+                        "long_distance_rail",
+                        "moto_taxi",
+                        "night_rail",
+                        "on_demand",
+                        "other",
+                        "rail",
+                        "rental_bike",
+                        "rental_car",
+                        "rideshare",
+                        "scooter",
+                        "shared_taxi",
+                        "subway",
+                        "taxi",
+                        "tram",
+                        "tuk_tuk",
+                        "walk"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 12,
+                    "type": "array"
+                  },
+                  "main": {
+                    "description": "The long ride you want: its nearest stations at each end are found, and the way to and from them planned with every other mode (local bus, ride, walk). Empty for no preference.",
+                    "enum": [
+                      "",
+                      "train",
+                      "bus",
+                      "ferry"
+                    ],
+                    "type": "string"
+                  },
+                  "max_access_minutes": {
+                    "default": 60,
+                    "maximum": 240,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  "max_walk_minutes": {
+                    "default": 20,
+                    "maximum": 90,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "modes": {
+                    "description": "Modes you are willing to use; empty for all.",
+                    "items": {
+                      "enum": [
+                        "bike",
+                        "boat",
+                        "bus",
+                        "cable",
+                        "car",
+                        "coach",
+                        "cruise",
+                        "ferry",
+                        "flight",
+                        "high_speed_rail",
+                        "hitch",
+                        "long_distance_rail",
+                        "moto_taxi",
+                        "night_rail",
+                        "on_demand",
+                        "other",
+                        "rail",
+                        "rental_bike",
+                        "rental_car",
+                        "rideshare",
+                        "scooter",
+                        "shared_taxi",
+                        "subway",
+                        "taxi",
+                        "tram",
+                        "tuk_tuk",
+                        "walk"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 40,
+                    "type": "array"
+                  },
+                  "points": {
+                    "items": {
+                      "properties": {
+                        "lat": {
+                          "maximum": 90,
+                          "minimum": -90,
+                          "type": "number"
+                        },
+                        "lon": {
+                          "maximum": 180,
+                          "minimum": -180,
+                          "type": "number"
+                        },
+                        "name": {
+                          "maxLength": 200,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lon"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 11,
+                    "minItems": 2,
+                    "type": "array"
+                  },
+                  "sort": {
+                    "default": "fastest",
+                    "enum": [
+                      "fastest",
+                      "cheapest",
+                      "transfers",
+                      "informal"
+                    ],
+                    "type": "string"
+                  },
+                  "until": {
+                    "description": "ISO 8601 time of the last departure (or arrival) to try.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "when": {
+                    "description": "ISO 8601 time; empty for now.",
+                    "maxLength": 40,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "points"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "problems": {
+                      "items": {
+                        "$ref": "#/components/schemas/JourneyProblem"
+                      },
+                      "type": "array"
+                    },
+                    "samples": {
+                      "items": {
+                        "$ref": "#/components/schemas/SweepSample"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "problems",
+                    "samples"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Find the best time to go",
+        "tags": [
+          "Journey"
+        ]
+      }
+    },
     "/api/keys": {
       "get": {
         "operationId": "get_api_keys",
@@ -15424,6 +16846,753 @@
         "summary": "Who am I",
         "tags": [
           "Account"
+        ]
+      }
+    },
+    "/api/observations": {
+      "get": {
+        "description": "Your observations, newest first unless sorted, a page at a time: prices you logged (source seen), and what the checks of watched trips recorded. Filter by kind, source, route, mode, trip_id and q. next is the offset of the following page, or null on the last one.",
+        "operationId": "get_api_observations",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Keep this kind: price, duration or delay.",
+            "in": "query",
+            "name": "kind",
+            "schema": {}
+          },
+          {
+            "description": "Keep this source, such as seen for the prices you logged yourself, or watch.",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep this route, such as CMH→MDW, in any case.",
+            "in": "query",
+            "name": "route",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep this kind of ride.",
+            "in": "query",
+            "name": "mode",
+            "schema": {}
+          },
+          {
+            "description": "Keep what was seen for this saved trip.",
+            "in": "query",
+            "name": "trip_id",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep rows whose route, carrier, number or notes contain this, in any case.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Field to sort the whole list by. Newest observed_at first when left out.",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "enum": [
+                "observed_at",
+                "travel_date",
+                "value",
+                "route",
+                "mode",
+                "created_at"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default asc.",
+            "in": "query",
+            "name": "dir",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "observations": {
+                      "items": {
+                        "$ref": "#/components/schemas/Observation"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "observations",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List what you saw and what checks recorded",
+        "tags": [
+          "Prices and history"
+        ]
+      },
+      "post": {
+        "description": "Keeps a price you saw for a route, so the outlook for that route can use it. currency, when left out, is the usual one where lat and lon are (US dollars without them). At most 50000 observations each (409).",
+        "operationId": "post_api_observations",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "The price, in the currency.",
+                    "maximum": 1000000000.0,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "carrier": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 code the amount is in.",
+                    "pattern": "^([A-Za-z]{3})?$",
+                    "type": "string"
+                  },
+                  "destination": {
+                    "description": "Where to.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "fare_class": {
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "lat": {
+                    "description": "Where you are, to find the currency when currency is left out.",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lon": {
+                    "maximum": 180,
+                    "minimum": -180,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "description": "The kind of ride, one of the planner's modes (flight, rail, bus, ...).",
+                    "enum": [
+                      "walk",
+                      "bike",
+                      "scooter",
+                      "rental_bike",
+                      "car",
+                      "rental_car",
+                      "taxi",
+                      "rideshare",
+                      "tuk_tuk",
+                      "moto_taxi",
+                      "shared_taxi",
+                      "hitch",
+                      "bus",
+                      "coach",
+                      "rail",
+                      "high_speed_rail",
+                      "long_distance_rail",
+                      "night_rail",
+                      "subway",
+                      "tram",
+                      "cable",
+                      "on_demand",
+                      "ferry",
+                      "boat",
+                      "cruise",
+                      "flight",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "notes": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "number": {
+                    "description": "Flight or train number.",
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "origin": {
+                    "description": "Where from: a place name, or an airport or station code.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "travel_date": {
+                    "description": "The day the trip is for, YYYY-MM-DD; empty when not known.",
+                    "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                    "type": "string"
+                  },
+                  "trip_id": {
+                    "description": "The saved trip this belongs to, from trips_list.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "destination",
+                  "mode",
+                  "origin"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Log a price you saw",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
+    "/api/observations/outlook": {
+      "get": {
+        "description": "For one route (and ride, when given): how many observations, the typical (median), low and high (10th and 90th percentile) and latest. Prices (kind=price) also come by days ahead and by weekday of travel, with a hint whether the latest is a good price; durations (kind=duration) by hour of departure and weekday; delays (kind=delay) per train number.",
+        "operationId": "get_api_observations_outlook",
+        "parameters": [
+          {
+            "description": "Required: the route's key, as the observations show it: CMH→MDW, or place names joined by an arrow.",
+            "in": "query",
+            "name": "route",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this kind of ride; empty for every one.",
+            "in": "query",
+            "name": "mode",
+            "schema": {}
+          },
+          {
+            "description": "price (the default), duration or delay.",
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "default": "price",
+              "enum": [
+                "price",
+                "duration",
+                "delay"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "For prices, the currency to look at; the commonest when empty.",
+            "in": "query",
+            "name": "currency",
+            "schema": {
+              "pattern": "^([A-Za-z]{3})?$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outlook"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What your observations say about a route",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
+    "/api/observations/{observation_id}/delete": {
+      "post": {
+        "description": "Move a price you logged to the bin. It can be restored for ten minutes; after that it is gone. What a check recorded cannot be deleted (400).",
+        "operationId": "post_api_observations_observation_id_delete",
+        "parameters": [
+          {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a price you logged",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
+    "/api/observations/{observation_id}/restore": {
+      "post": {
+        "description": "Bring back a price you deleted, while it is still in the bin.",
+        "operationId": "post_api_observations_observation_id_restore",
+        "parameters": [
+          {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Restore a deleted price",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
+    "/api/observations/{observation_id}/update": {
+      "post": {
+        "description": "Changes the fields you give of a price you logged yourself; what is left out stays (an empty travel_date, carrier, number, fare_class or notes clears it). What a check recorded cannot be changed (400).",
+        "operationId": "post_api_observations_observation_id_update",
+        "parameters": [
+          {
+            "description": "The observation's id, from GET /api/observations (observations_list over MCP).",
+            "in": "path",
+            "name": "observation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "The price, in the currency.",
+                    "maximum": 1000000000.0,
+                    "minimum": 0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "carrier": {
+                    "maxLength": 100,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 code the amount is in.",
+                    "pattern": "^[A-Za-z]{3}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "destination": {
+                    "description": "A place name, or an airport or station code.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "fare_class": {
+                    "maxLength": 100,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "description": "The kind of ride.",
+                    "enum": [
+                      "walk",
+                      "bike",
+                      "scooter",
+                      "rental_bike",
+                      "car",
+                      "rental_car",
+                      "taxi",
+                      "rideshare",
+                      "tuk_tuk",
+                      "moto_taxi",
+                      "shared_taxi",
+                      "hitch",
+                      "bus",
+                      "coach",
+                      "rail",
+                      "high_speed_rail",
+                      "long_distance_rail",
+                      "night_rail",
+                      "subway",
+                      "tram",
+                      "cable",
+                      "on_demand",
+                      "ferry",
+                      "boat",
+                      "cruise",
+                      "flight",
+                      "other"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "notes": {
+                    "maxLength": 1000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "number": {
+                    "maxLength": 100,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "origin": {
+                    "description": "A place name, or an airport or station code.",
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "travel_date": {
+                    "description": "The day the trip is for, YYYY-MM-DD; empty when not known.",
+                    "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a price you logged",
+        "tags": [
+          "Prices and history"
         ]
       }
     },
@@ -17813,12 +19982,12 @@
         "operationId": "post_api_owner_providers_engine_key",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -17907,12 +20076,12 @@
         "operationId": "post_api_owner_providers_engine_key_delete",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -17994,12 +20163,12 @@
         "operationId": "post_api_owner_providers_engine_test",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -19450,6 +21619,742 @@
       },
       "x-feature": "webhooks"
     },
+    "/api/paid-fares": {
+      "get": {
+        "description": "The fares you logged as paid, newest paid_on first unless sorted, a page at a time. Filter by country, mode, and q (matches from, to and notes). next is the offset of the following page, or null on the last one.",
+        "operationId": "get_api_paid_fares",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Keep the fares paid in this country.",
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "pattern": "^([A-Za-z]{2})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep the fares paid for this kind of ride.",
+            "in": "query",
+            "name": "mode",
+            "schema": {}
+          },
+          {
+            "description": "Keep fares whose from, to or notes contain this, in any case.",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Field to sort the whole list by. Newest paid_on first when left out.",
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "enum": [
+                "paid_on",
+                "amount",
+                "mode",
+                "country",
+                "origin",
+                "destination",
+                "created_at"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default asc.",
+            "in": "query",
+            "name": "dir",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "paid_fares": {
+                      "items": {
+                        "$ref": "#/components/schemas/PaidFare"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "paid_fares",
+                    "total"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the fares you paid",
+        "tags": [
+          "Paid fares"
+        ]
+      },
+      "post": {
+        "description": "Adds a fare you paid. country may be left out when lat and lon say where it was; currency, when left out, is the usual one of the country (US dollars when there is no country). paid_on is today (UTC) when left out. At most 5000 each (409).",
+        "operationId": "post_api_paid_fares",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "What was paid, in the currency.",
+                    "maximum": 1000000000.0,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "cash": {
+                    "description": "Whether it was paid in cash.",
+                    "type": "boolean"
+                  },
+                  "country": {
+                    "description": "ISO 3166 alpha-2 country code, such as TH; empty when not known.",
+                    "pattern": "^([A-Za-z]{2})?$",
+                    "type": "string"
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 code the amount is in.",
+                    "pattern": "^([A-Za-z]{3})?$",
+                    "type": "string"
+                  },
+                  "destination": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "lat": {
+                    "description": "Where it was paid, to find the country when country is left out.",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "lon": {
+                    "maximum": 180,
+                    "minimum": -180,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "meters": {
+                    "description": "How far the ride went, in meters.",
+                    "maximum": 20000000.0,
+                    "minimum": 0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "minutes": {
+                    "description": "How long the ride took, in minutes.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000.0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "description": "The kind of ride, one of the planner's modes (taxi, rideshare, tuk_tuk, bus, ...).",
+                    "enum": [
+                      "walk",
+                      "bike",
+                      "scooter",
+                      "rental_bike",
+                      "car",
+                      "rental_car",
+                      "taxi",
+                      "rideshare",
+                      "tuk_tuk",
+                      "moto_taxi",
+                      "shared_taxi",
+                      "hitch",
+                      "bus",
+                      "coach",
+                      "rail",
+                      "high_speed_rail",
+                      "long_distance_rail",
+                      "night_rail",
+                      "subway",
+                      "tram",
+                      "cable",
+                      "on_demand",
+                      "ferry",
+                      "boat",
+                      "cruise",
+                      "flight",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "notes": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "origin": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "paid_on": {
+                    "description": "The day it was paid, YYYY-MM-DD.",
+                    "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+                    "type": "string"
+                  },
+                  "trip_id": {
+                    "description": "The saved trip this was part of, from trips_list.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "amount",
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidFare"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Log a fare you paid",
+        "tags": [
+          "Paid fares"
+        ]
+      }
+    },
+    "/api/paid-fares/summary": {
+      "get": {
+        "description": "For one country (or every country when empty), per kind of ride and currency: how many fares, the median amount, median per km (fares of 500 m or more) and per minute, the first and last day, a suggested rate in the shape of fares_set (to compare with the defaults), and the history of what was paid, oldest first, at most 200 points.",
+        "operationId": "get_api_paid_fares_summary",
+        "parameters": [
+          {
+            "description": "ISO 3166 alpha-2 country code; empty for every country.",
+            "in": "query",
+            "name": "country",
+            "schema": {
+              "pattern": "^([A-Za-z]{2})?$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "country": {
+                      "type": "string"
+                    },
+                    "summaries": {
+                      "items": {
+                        "$ref": "#/components/schemas/PaidFareSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "country",
+                    "summaries"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "What your paid fares add up to",
+        "tags": [
+          "Paid fares"
+        ]
+      }
+    },
+    "/api/paid-fares/{fare_id}/delete": {
+      "post": {
+        "description": "Move one of your paid fares to the bin. It can be restored for ten minutes; after that it is gone.",
+        "operationId": "post_api_paid_fares_fare_id_delete",
+        "parameters": [
+          {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "in": "path",
+            "name": "fare_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Delete a paid fare",
+        "tags": [
+          "Paid fares"
+        ]
+      }
+    },
+    "/api/paid-fares/{fare_id}/restore": {
+      "post": {
+        "description": "Bring back a paid fare you deleted, while it is still in the bin.",
+        "operationId": "post_api_paid_fares_fare_id_restore",
+        "parameters": [
+          {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "in": "path",
+            "name": "fare_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidFare"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Restore a deleted paid fare",
+        "tags": [
+          "Paid fares"
+        ]
+      }
+    },
+    "/api/paid-fares/{fare_id}/update": {
+      "post": {
+        "description": "Changes the fields you give of one of your paid fares; what is left out stays (an empty country or trip_id clears it; meters and minutes cannot be cleared, only changed).",
+        "operationId": "post_api_paid_fares_fare_id_update",
+        "parameters": [
+          {
+            "description": "The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP).",
+            "in": "path",
+            "name": "fare_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "What was paid, in the currency.",
+                    "maximum": 1000000000.0,
+                    "minimum": 0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "cash": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "country": {
+                    "description": "ISO 3166 alpha-2 country code, such as TH; empty when not known.",
+                    "pattern": "^([A-Za-z]{2})?$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 code the amount is in.",
+                    "pattern": "^[A-Za-z]{3}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "destination": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "meters": {
+                    "description": "How far the ride went, in meters.",
+                    "maximum": 20000000.0,
+                    "minimum": 0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "minutes": {
+                    "description": "How long the ride took, in minutes.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000000.0,
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "mode": {
+                    "description": "The kind of ride.",
+                    "enum": [
+                      "walk",
+                      "bike",
+                      "scooter",
+                      "rental_bike",
+                      "car",
+                      "rental_car",
+                      "taxi",
+                      "rideshare",
+                      "tuk_tuk",
+                      "moto_taxi",
+                      "shared_taxi",
+                      "hitch",
+                      "bus",
+                      "coach",
+                      "rail",
+                      "high_speed_rail",
+                      "long_distance_rail",
+                      "night_rail",
+                      "subway",
+                      "tram",
+                      "cable",
+                      "on_demand",
+                      "ferry",
+                      "boat",
+                      "cruise",
+                      "flight",
+                      "other"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "notes": {
+                    "maxLength": 1000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "origin": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "paid_on": {
+                    "description": "The day it was paid, YYYY-MM-DD.",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "trip_id": {
+                    "description": "The saved trip this was part of, from trips_list.",
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidFare"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Change a paid fare",
+        "tags": [
+          "Paid fares"
+        ]
+      }
+    },
     "/api/places/resolve": {
       "post": {
         "description": "One point from what someone typed or pasted: \"lat, lon\", a Google or Apple Maps link (short links too), or a name or address (the best match).",
@@ -19768,12 +22673,12 @@
         "operationId": "post_api_providers_engine_key",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -19860,12 +22765,12 @@
         "operationId": "post_api_providers_engine_key_delete",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -19941,16 +22846,16 @@
     },
     "/api/providers/{engine}/test": {
       "post": {
-        "description": "Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered. Not cached, so it spends one request.",
+        "description": "Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered; a flight, train or price data source gets its cheapest call instead. Not cached, so it spends one request.",
         "operationId": "post_api_providers_engine_test",
         "parameters": [
           {
-            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google.",
+            "description": "The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot.",
             "in": "path",
             "name": "engine",
             "required": true,
             "schema": {
-              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google)$",
+              "pattern": "^(valhalla|osrm|ors|graphhopper|tomtom|here|mapbox|google|aerodatabox|aviationstack|travelpayouts|serpapi|parsebot)$",
               "type": "string"
             }
           }
@@ -20658,6 +23563,79 @@
         ]
       }
     },
+    "/api/trips/{trip_id}/check": {
+      "post": {
+        "description": "Runs one check of one of your saved trips now, which can take half a minute, and answers what it recorded. Works for a trip that is not watched; for one that is, it also sets the watch's last run and next run.",
+        "operationId": "post_api_trips_trip_id_check",
+        "parameters": [
+          {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripCheck"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Check a saved trip now",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
     "/api/trips/{trip_id}/delete": {
       "post": {
         "description": "Move one of your saved trips to the bin. It can be restored for ten minutes; after that it is gone.",
@@ -20812,6 +23790,79 @@
         ]
       }
     },
+    "/api/trips/{trip_id}/unwatch": {
+      "post": {
+        "description": "Switches the watch of one of your saved trips off. What it recorded is kept.",
+        "operationId": "post_api_trips_trip_id_unwatch",
+        "parameters": [
+          {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Stop watching a saved trip",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
     "/api/trips/{trip_id}/update": {
       "post": {
         "description": "Gives one of your trips a new name and/or new notes; what is left out stays. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.",
@@ -20911,6 +23962,91 @@
         ]
       }
     },
+    "/api/trips/{trip_id}/watch": {
+      "post": {
+        "description": "Has one of your saved trips checked every so often: its time and cost are planned again, and the fares of its flights and Amtrak trains and the delay of its train are looked up where a key allows, each time kept as observations. It is first checked within 30 minutes. At most 50 watched trips each (409).",
+        "operationId": "post_api_trips_trip_id_watch",
+        "parameters": [
+          {
+            "description": "The trip's id, from GET /api/trips (trips_list over MCP).",
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "every_hours": {
+                    "description": "Hours between checks, 6 or more. 24 when left out, or the watch's own when it has one.",
+                    "maximum": 720,
+                    "minimum": 6,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Watch a saved trip",
+        "tags": [
+          "Prices and history"
+        ]
+      }
+    },
     "/api/view": {
       "post": {
         "description": "Opens the account a view link shows, read-only, in this browser. Any session the browser held ends first. A view never asks for a two-factor code: it can change nothing. With auto, a link made without auto_open answers 409 and spends nothing.",
@@ -20976,6 +24112,93 @@
         "summary": "Open a view link",
         "tags": [
           "Sign-in"
+        ]
+      }
+    },
+    "/api/watches": {
+      "get": {
+        "description": "Your watches, the soonest due first: the saved trip, whether it is on, how often it is checked, when it last ran and what went wrong, and when it runs next. next is the offset of the following page, or null on the last one.",
+        "operationId": "get_api_watches",
+        "parameters": [
+          {
+            "description": "Rows to return. Default 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rows to skip: the next value of the previous page.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next": {
+                      "description": "Offset of the next page, or null on the last one.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "watches": {
+                      "items": {
+                        "$ref": "#/components/schemas/Watch"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "next",
+                    "total",
+                    "watches"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "List the trips you watch",
+        "tags": [
+          "Prices and history"
         ]
       }
     },
@@ -21163,7 +24386,13 @@
       "name": "Journey"
     },
     {
+      "name": "Paid fares"
+    },
+    {
       "name": "Places"
+    },
+    {
+      "name": "Prices and history"
     },
     {
       "name": "Settings"

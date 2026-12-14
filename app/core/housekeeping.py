@@ -20,7 +20,7 @@ from app.models import api_keys
 from app.models import files
 from app.models import invite_links
 from app.models import sign_in
-from app.models import trips
+from app.models import observations , paid_fares , trips , watches
 from app.models import webhooks
 
 HOUR_SECONDS = 60 * 60
@@ -109,6 +109,50 @@ def sweep_trips( store: db.Store ) -> tuple[ str , str ]:
     return f"removed {trips.sweep_trips( store )} trips" , ""
 
 
+def sweep_paid_fares( store: db.Store ) -> tuple[ str , str ]:
+    """Remove paid fares deleted past their undo window; see paid_fares.sweep_paid_fares."""
+    return f"removed {paid_fares.sweep_paid_fares( store )} paid fares" , ""
+
+
+def sweep_observations( store: db.Store ) -> tuple[ str , str ]:
+    """Remove observations deleted past their undo window or old; see observations.sweep_observations."""
+    return f"removed {observations.sweep_observations( store )} observations, {watches.sweep_watches( store )} watches" , ""
+
+
+# Watches checked in one pass of one database: a check asks several services, so a few at a time.
+WATCH_BATCH = 3
+WATCH_SECONDS = 30 * 60
+
+
+def run_watches( store: db.Store , control: db.Store , settings: config_live.Holder ) -> tuple[ str , str ]:
+    """Checks the watched trips that are due in one database, a few at a time
+    (app/journey/watching.py), each as its owner, with the owner's keys. A
+    check that fails keeps its error on its watch; nothing raised."""
+    from app.journey import watching
+
+    cfg = settings.get()
+    now = utc_now()
+    ran = 0
+    for watch in watches.due( store , now , WATCH_BATCH ):
+        if not watches.claim( store , watch.id , now ):
+            continue
+        error = ""
+        try:
+            trip = trips.get_trip( store , watch.trip_id )
+            if trip is None or trip.deleted:
+                error = "the saved trip is gone"
+            else:
+                sources , keys = watching.sources_and_keys( cfg , control , store , watch.user_id )
+                result = watching.check_trip( trip , sources , keys )
+                watching.record( store , watch.user_id , result )
+                error = result.error
+        except Exception as failure:  # noqa: BLE001 -- one watch failing must not stop the others
+            error = f"check failed: {failure}"
+        watches.finish( store , watch.id , error )
+        ran += 1
+    return f"checked {ran} watches" , ""
+
+
 def per_scope( manager: instances.Manager , job: Callable[ [ db.Store ] , tuple[ str , str ] ] ) -> Callable[ [] , tuple[ str , str ] ]:
     """A job run once for control.db and once for each active instance, with
     that database (spec INST-9). One database failing, by an error or by
@@ -168,3 +212,6 @@ def register( registry: Registry , manager: instances.Manager , settings: config
     registry.register( "mirrors" , MIRROR_SECONDS , per_scope( manager , sync_mirrors ) )
     registry.register( "files" , HOUR_SECONDS , per_scope( manager , lambda store: sweep_files( store , settings ) ) )
     registry.register( "trips" , HOUR_SECONDS , per_scope( manager , sweep_trips ) )
+    registry.register( "paid-fares" , HOUR_SECONDS , per_scope( manager , sweep_paid_fares ) )
+    registry.register( "observations" , HOUR_SECONDS , per_scope( manager , sweep_observations ) )
+    registry.register( "watch-trips" , WATCH_SECONDS , per_scope( manager , lambda store: run_watches( store , manager.control , settings ) ) )

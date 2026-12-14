@@ -20,7 +20,9 @@ This file is generated: do not edit it. Change the docs next to the handlers and
 - [Fares](#fares)
 - [Instances](#instances)
 - [Journey](#journey)
+- [Paid fares](#paid-fares)
 - [Places](#places)
+- [Prices and history](#prices-and-history)
 - [Settings](#settings)
 - [Trips](#trips)
 - [Schemas](#schemas)
@@ -3769,7 +3771,7 @@ Saves the shared key in config.yaml (provider_keys), so a restart or restore kee
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -3799,7 +3801,7 @@ Forgets the shared key (from config.yaml too); people without their own key stop
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -3828,7 +3830,7 @@ Like POST /api/providers/{engine}/test, but always with the shared key.
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -5079,6 +5081,7 @@ The disk, and each instance's share
 | GET | [`/api/journey/local`](#get-apijourneylocal) | Local rides and fares | browser session or API key, anyone signed in |
 | POST | [`/api/journey/network`](#post-apijourneynetwork) | Ways onto the network | browser session or API key, anyone signed in |
 | POST | [`/api/journey/plan`](#post-apijourneyplan) | Plan a trip | browser session or API key, anyone signed in |
+| POST | [`/api/journey/sweep`](#post-apijourneysweep) | Find the best time to go | browser session or API key, anyone signed in |
 
 ### GET /api/journey/local
 
@@ -5188,6 +5191,308 @@ Plans a trip through its points with every source at once: transit timetables (T
 | `problems` | array of [`JourneyProblem`](#journeyproblem) | yes |  |  |
 | `trip` | [`Itinerary`](#itinerary) or null | yes |  |  |
 
+### POST /api/journey/sweep
+
+Find the best time to go
+
+Plans the same trip from every step between when and until (every every_minutes, at most 24 times, within 31 days) and answers, for each time, the best trip by sort and the best of each kind (transit, the whole way by road, a flight), without map lines. Transit timetables are what change with the time; road times have no traffic and flights are estimates. Plan the time you pick with plan_journey.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`sweep_journey`](mcp.md#sweep_journey) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `arrive_by` | boolean | no |  |  |
+| `count` | integer | no | 1 to 12; default `6` |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `every_minutes` | integer | no | 15 to 10080; default `60` |  |
+| `fixed` | array of object | no |  |  |
+| `fixed[].amount` | number or null | no | at least 0 |  |
+| `fixed[].cash` | boolean | no |  |  |
+| `fixed[].currency` | string | no | at most 3 characters |  |
+| `fixed[].gap` | integer | yes | 0 to 10 |  |
+| `fixed[].minutes` | number or null | no | at most 20160 |  |
+| `fixed[].mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` |  |
+| `fixed[].notes` | string | no | at most 500 characters |  |
+| `hail` | array of string | no |  | Rides to offer for road legs, preferred first; empty for what is usual there. |
+| `main` | string | no | one of ``, `train`, `bus`, `ferry` | The long ride you want: its nearest stations at each end are found, and the way to and from them planned with every other mode (local bus, ride, walk). Empty for no preference. |
+| `max_access_minutes` | integer | no | 5 to 240; default `60` |  |
+| `max_walk_minutes` | integer | no | 1 to 90; default `20` |  |
+| `modes` | array of string | no |  | Modes you are willing to use; empty for all. |
+| `points` | array of object | yes |  |  |
+| `points[].lat` | number | yes | -90 to 90 |  |
+| `points[].lon` | number | yes | -180 to 180 |  |
+| `points[].name` | string | no | at most 200 characters |  |
+| `sort` | string | no | one of `fastest`, `cheapest`, `transfers`, `informal`; default `fastest` |  |
+| `until` | string | no | at most 40 characters | ISO 8601 time of the last departure (or arrival) to try. |
+| `when` | string | no | at most 40 characters | ISO 8601 time; empty for now. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `problems` | array of [`JourneyProblem`](#journeyproblem) | yes |  |  |
+| `samples` | array of [`SweepSample`](#sweepsample) | yes |  |  |
+
+## Paid fares
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| POST | [`/api/bulk/paid-fares/delete`](#post-apibulkpaid-faresdelete) | Delete a paid fare, for many at once | browser session or API key, anyone signed in |
+| POST | [`/api/bulk/paid-fares/restore`](#post-apibulkpaid-faresrestore) | Restore a deleted paid fare, for many at once | browser session or API key, anyone signed in |
+| GET | [`/api/paid-fares`](#get-apipaid-fares) | List the fares you paid | browser session or API key, anyone signed in |
+| POST | [`/api/paid-fares`](#post-apipaid-fares) | Log a fare you paid | browser session or API key, anyone signed in |
+| GET | [`/api/paid-fares/summary`](#get-apipaid-faressummary) | What your paid fares add up to | browser session or API key, anyone signed in |
+| POST | [`/api/paid-fares/{fare_id}/delete`](#post-apipaid-faresfare_iddelete) | Delete a paid fare | browser session or API key, anyone signed in |
+| POST | [`/api/paid-fares/{fare_id}/restore`](#post-apipaid-faresfare_idrestore) | Restore a deleted paid fare | browser session or API key, anyone signed in |
+| POST | [`/api/paid-fares/{fare_id}/update`](#post-apipaid-faresfare_idupdate) | Change a paid fare | browser session or API key, anyone signed in |
+
+### POST /api/bulk/paid-fares/delete
+
+Delete a paid fare, for many at once
+
+Runs POST /api/paid-fares/{fare_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_delete_bulk`](mcp.md#paid_fares_delete_bulk) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+**Reply 200**: Success
+
+[`BulkReply`](#bulkreply).
+
+### POST /api/bulk/paid-fares/restore
+
+Restore a deleted paid fare, for many at once
+
+Runs POST /api/paid-fares/{fare_id}/restore once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_restore_bulk`](mcp.md#paid_fares_restore_bulk) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+**Reply 200**: Success
+
+[`BulkReply`](#bulkreply).
+
+### GET /api/paid-fares
+
+List the fares you paid
+
+The fares you logged as paid, newest paid_on first unless sorted, a page at a time. Filter by country, mode, and q (matches from, to and notes). next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_list`](mcp.md#paid_fares_list) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `country` | query | string | no |  | Keep the fares paid in this country. |
+| `mode` | query | any | no |  | Keep the fares paid for this kind of ride. |
+| `q` | query | string | no |  | Keep fares whose from, to or notes contain this, in any case. |
+| `sort` | query | string | no | one of `paid_on`, `amount`, `mode`, `country`, `origin`, `destination`, `created_at` | Field to sort the whole list by. Newest paid_on first when left out. |
+| `dir` | query | string | no | one of `asc`, `desc` | Default asc. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `paid_fares` | array of [`PaidFare`](#paidfare) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/paid-fares
+
+Log a fare you paid
+
+Adds a fare you paid. country may be left out when lat and lon say where it was; currency, when left out, is the usual one of the country (US dollars when there is no country). paid_on is today (UTC) when left out. At most 5000 each (409).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_add`](mcp.md#paid_fares_add) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes | 0 to 1000000000 | What was paid, in the currency. |
+| `cash` | boolean | no |  | Whether it was paid in cash. |
+| `country` | string | no |  | ISO 3166 alpha-2 country code, such as TH; empty when not known. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `currency` | string | no |  | ISO 4217 code the amount is in. |
+| `destination` | string | no | at most 200 characters |  |
+| `lat` | number or null | no | -90 to 90 | Where it was paid, to find the country when country is left out. |
+| `lon` | number or null | no | -180 to 180 |  |
+| `meters` | number or null | no | 0 to 20000000 | How far the ride went, in meters. |
+| `minutes` | number or null | no | at most 1000000 | How long the ride took, in minutes. |
+| `mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride, one of the planner's modes (taxi, rideshare, tuk_tuk, bus, ...). |
+| `notes` | string | no | at most 1000 characters |  |
+| `origin` | string | no | at most 200 characters |  |
+| `paid_on` | string | no |  | The day it was paid, YYYY-MM-DD. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this was part of, from trips_list. |
+
+**Reply 200**: Success
+
+[`PaidFare`](#paidfare).
+
+### GET /api/paid-fares/summary
+
+What your paid fares add up to
+
+For one country (or every country when empty), per kind of ride and currency: how many fares, the median amount, median per km (fares of 500 m or more) and per minute, the first and last day, a suggested rate in the shape of fares_set (to compare with the defaults), and the history of what was paid, oldest first, at most 200 points.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_summary`](mcp.md#paid_fares_summary) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `country` | query | string | no |  | ISO 3166 alpha-2 country code; empty for every country. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `country` | string | yes |  |  |
+| `summaries` | array of [`PaidFareSummary`](#paidfaresummary) | yes |  |  |
+
+### POST /api/paid-fares/{fare_id}/delete
+
+Delete a paid fare
+
+Move one of your paid fares to the bin. It can be restored for ten minutes; after that it is gone.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_delete`](mcp.md#paid_fares_delete) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `fare_id` | path | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/paid-fares/{fare_id}/restore
+
+Restore a deleted paid fare
+
+Bring back a paid fare you deleted, while it is still in the bin.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_restore`](mcp.md#paid_fares_restore) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `fare_id` | path | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`PaidFare`](#paidfare).
+
+### POST /api/paid-fares/{fare_id}/update
+
+Change a paid fare
+
+Changes the fields you give of one of your paid fares; what is left out stays (an empty country or trip_id clears it; meters and minutes cannot be cleared, only changed).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`paid_fares_update`](mcp.md#paid_fares_update) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `fare_id` | path | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number or null | no | 0 to 1000000000 | What was paid, in the currency. |
+| `cash` | boolean or null | no |  |  |
+| `country` | string or null | no |  | ISO 3166 alpha-2 country code, such as TH; empty when not known. |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `currency` | string or null | no |  | ISO 4217 code the amount is in. |
+| `destination` | string or null | no | at most 200 characters |  |
+| `meters` | number or null | no | 0 to 20000000 | How far the ride went, in meters. |
+| `minutes` | number or null | no | at most 1000000 | How long the ride took, in minutes. |
+| `mode` | string or null | no | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride. |
+| `notes` | string or null | no | at most 1000 characters |  |
+| `origin` | string or null | no | at most 200 characters |  |
+| `paid_on` | string or null | no |  | The day it was paid, YYYY-MM-DD. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this was part of, from trips_list. |
+
+**Reply 200**: Success
+
+[`PaidFare`](#paidfare).
+
 ## Places
 
 | Method | Path | Summary | Who may call |
@@ -5244,6 +5549,376 @@ Places, stops and stations matching a name, nearest to near_lat/near_lon first w
 |---|---|---|---|---|
 | `places` | array of [`FoundPlace`](#foundplace) | yes |  |  |
 
+## Prices and history
+
+| Method | Path | Summary | Who may call |
+|---|---|---|---|
+| POST | [`/api/bulk/observations/delete`](#post-apibulkobservationsdelete) | Delete a price you logged, for many at once | browser session or API key, anyone signed in |
+| POST | [`/api/bulk/observations/restore`](#post-apibulkobservationsrestore) | Restore a deleted price, for many at once | browser session or API key, anyone signed in |
+| GET | [`/api/observations`](#get-apiobservations) | List what you saw and what checks recorded | browser session or API key, anyone signed in |
+| POST | [`/api/observations`](#post-apiobservations) | Log a price you saw | browser session or API key, anyone signed in |
+| GET | [`/api/observations/outlook`](#get-apiobservationsoutlook) | What your observations say about a route | browser session or API key, anyone signed in |
+| POST | [`/api/observations/{observation_id}/delete`](#post-apiobservationsobservation_iddelete) | Delete a price you logged | browser session or API key, anyone signed in |
+| POST | [`/api/observations/{observation_id}/restore`](#post-apiobservationsobservation_idrestore) | Restore a deleted price | browser session or API key, anyone signed in |
+| POST | [`/api/observations/{observation_id}/update`](#post-apiobservationsobservation_idupdate) | Change a price you logged | browser session or API key, anyone signed in |
+| POST | [`/api/trips/{trip_id}/check`](#post-apitripstrip_idcheck) | Check a saved trip now | browser session or API key, anyone signed in |
+| POST | [`/api/trips/{trip_id}/unwatch`](#post-apitripstrip_idunwatch) | Stop watching a saved trip | browser session or API key, anyone signed in |
+| POST | [`/api/trips/{trip_id}/watch`](#post-apitripstrip_idwatch) | Watch a saved trip | browser session or API key, anyone signed in |
+| GET | [`/api/watches`](#get-apiwatches) | List the trips you watch | browser session or API key, anyone signed in |
+
+### POST /api/bulk/observations/delete
+
+Delete a price you logged, for many at once
+
+Runs POST /api/observations/{observation_id}/delete once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_delete_bulk`](mcp.md#observations_delete_bulk) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+**Reply 200**: Success
+
+[`BulkReply`](#bulkreply).
+
+### POST /api/bulk/observations/restore
+
+Restore a deleted price, for many at once
+
+Runs POST /api/observations/{observation_id}/restore once per item: items holds each one's id and fields, shared the fields they have in common (an item's own win). Each runs as that route would, in order, and one failing does not stop the rest; the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_restore_bulk`](mcp.md#observations_restore_bulk) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+**Reply 200**: Success
+
+[`BulkReply`](#bulkreply).
+
+### GET /api/observations
+
+List what you saw and what checks recorded
+
+Your observations, newest first unless sorted, a page at a time: prices you logged (source seen), and what the checks of watched trips recorded. Filter by kind, source, route, mode, trip_id and q. next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_list`](mcp.md#observations_list) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `kind` | query | any | no |  | Keep this kind: price, duration or delay. |
+| `source` | query | string | no |  | Keep this source, such as seen for the prices you logged yourself, or watch. |
+| `route` | query | string | no |  | Keep this route, such as CMH→MDW, in any case. |
+| `mode` | query | any | no |  | Keep this kind of ride. |
+| `trip_id` | query | string | no | at most 64 characters | Keep what was seen for this saved trip. |
+| `q` | query | string | no |  | Keep rows whose route, carrier, number or notes contain this, in any case. |
+| `sort` | query | string | no | one of `observed_at`, `travel_date`, `value`, `route`, `mode`, `created_at` | Field to sort the whole list by. Newest observed_at first when left out. |
+| `dir` | query | string | no | one of `asc`, `desc` | Default asc. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `observations` | array of [`Observation`](#observation) | yes |  |  |
+| `total` | integer | yes |  |  |
+
+### POST /api/observations
+
+Log a price you saw
+
+Keeps a price you saw for a route, so the outlook for that route can use it. currency, when left out, is the usual one where lat and lon are (US dollars without them). At most 50000 observations each (409).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_add`](mcp.md#observations_add) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes | 0 to 1000000000 | The price, in the currency. |
+| `carrier` | string | no | at most 100 characters |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `currency` | string | no |  | ISO 4217 code the amount is in. |
+| `destination` | string | yes | 1 to 200 characters | Where to. |
+| `fare_class` | string | no | at most 100 characters |  |
+| `lat` | number or null | no | -90 to 90 | Where you are, to find the currency when currency is left out. |
+| `lon` | number or null | no | -180 to 180 |  |
+| `mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride, one of the planner's modes (flight, rail, bus, ...). |
+| `notes` | string | no | at most 1000 characters |  |
+| `number` | string | no | at most 100 characters | Flight or train number. |
+| `origin` | string | yes | 1 to 200 characters | Where from: a place name, or an airport or station code. |
+| `travel_date` | string | no |  | The day the trip is for, YYYY-MM-DD; empty when not known. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this belongs to, from trips_list. |
+
+**Reply 200**: Success
+
+[`Observation`](#observation).
+
+### GET /api/observations/outlook
+
+What your observations say about a route
+
+For one route (and ride, when given): how many observations, the typical (median), low and high (10th and 90th percentile) and latest. Prices (kind=price) also come by days ahead and by weekday of travel, with a hint whether the latest is a good price; durations (kind=duration) by hour of departure and weekday; delays (kind=delay) per train number.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_outlook`](mcp.md#observations_outlook) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `route` | query | string | no |  | Required: the route's key, as the observations show it: CMH→MDW, or place names joined by an arrow. |
+| `mode` | query | any | no |  | Only this kind of ride; empty for every one. |
+| `kind` | query | string | no | one of `price`, `duration`, `delay`; default `price` | price (the default), duration or delay. |
+| `currency` | query | string | no |  | For prices, the currency to look at; the commonest when empty. |
+
+**Reply 200**: Success
+
+[`Outlook`](#outlook).
+
+### POST /api/observations/{observation_id}/delete
+
+Delete a price you logged
+
+Move a price you logged to the bin. It can be restored for ten minutes; after that it is gone. What a check recorded cannot be deleted (400).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_delete`](mcp.md#observations_delete) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `observation_id` | path | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `ok` | boolean | yes |  |  |
+
+### POST /api/observations/{observation_id}/restore
+
+Restore a deleted price
+
+Bring back a price you deleted, while it is still in the bin.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_restore`](mcp.md#observations_restore) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `observation_id` | path | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Observation`](#observation).
+
+### POST /api/observations/{observation_id}/update
+
+Change a price you logged
+
+Changes the fields you give of a price you logged yourself; what is left out stays (an empty travel_date, carrier, number, fare_class or notes clears it). What a check recorded cannot be changed (400).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`observations_update`](mcp.md#observations_update) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `observation_id` | path | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number or null | no | 0 to 1000000000 | The price, in the currency. |
+| `carrier` | string or null | no | at most 100 characters |  |
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `currency` | string or null | no |  | ISO 4217 code the amount is in. |
+| `destination` | string or null | no | 1 to 200 characters | A place name, or an airport or station code. |
+| `fare_class` | string or null | no | at most 100 characters |  |
+| `mode` | string or null | no | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride. |
+| `notes` | string or null | no | at most 1000 characters |  |
+| `number` | string or null | no | at most 100 characters |  |
+| `origin` | string or null | no | 1 to 200 characters | A place name, or an airport or station code. |
+| `travel_date` | string or null | no |  | The day the trip is for, YYYY-MM-DD; empty when not known. |
+
+**Reply 200**: Success
+
+[`Observation`](#observation).
+
+### POST /api/trips/{trip_id}/check
+
+Check a saved trip now
+
+Runs one check of one of your saved trips now, which can take half a minute, and answers what it recorded. Works for a trip that is not watched; for one that is, it also sets the watch's last run and next run.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`trips_check`](mcp.md#trips_check) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `trip_id` | path | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`TripCheck`](#tripcheck).
+
+### POST /api/trips/{trip_id}/unwatch
+
+Stop watching a saved trip
+
+Switches the watch of one of your saved trips off. What it recorded is kept.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`trips_unwatch`](mcp.md#trips_unwatch) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `trip_id` | path | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+
+**Reply 200**: Success
+
+[`Watch`](#watch).
+
+### POST /api/trips/{trip_id}/watch
+
+Watch a saved trip
+
+Has one of your saved trips checked every so often: its time and cost are planned again, and the fares of its flights and Amtrak trains and the delay of its train are looked up where a key allows, each time kept as observations. It is first checked within 30 minutes. At most 50 watched trips each (409).
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`trips_watch`](mcp.md#trips_watch) |
+| Errors | 400, 401, 403, 409, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `trip_id` | path | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `every_hours` | integer or null | no | 6 to 720 | Hours between checks, 6 or more. 24 when left out, or the watch's own when it has one. |
+
+**Reply 200**: Success
+
+[`Watch`](#watch).
+
+### GET /api/watches
+
+List the trips you watch
+
+Your watches, the soonest due first: the saved trip, whether it is on, how often it is checked, when it last ran and what went wrong, and when it runs next. next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`watches_list`](mcp.md#watches_list) |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `limit` | query | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | query | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `next` | integer or null | yes |  | Offset of the next page, or null on the last one. |
+| `total` | integer | yes |  |  |
+| `watches` | array of [`Watch`](#watch) | yes |  |  |
+
 ## Settings
 
 | Method | Path | Summary | Who may call |
@@ -5286,7 +5961,7 @@ Saves your own key, sealed in the database. Your plans use it instead of any sha
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -5316,7 +5991,7 @@ Forgets your key; your plans fall back to the shared key, where the owner allows
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -5334,7 +6009,7 @@ Forgets your key; your plans fall back to the shared key, where the owner allows
 
 Test a routing engine
 
-Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered. Not cached, so it spends one request.
+Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered; a flight, train or price data source gets its cheapest call instead. Not cached, so it spends one request.
 
 |  |  |
 |---|---|
@@ -5346,7 +6021,7 @@ Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key yo
 
 | Name | In | Type | Required | Limits | Description |
 |---|---|---|---|---|---|
-| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | path | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 **Request body**
 
@@ -5699,6 +6374,7 @@ The shapes the routes above refer to by name.
 | `id` | string | yes |  |  |
 | `key_hint` | string | yes |  | Your key's last four characters, while one is set. |
 | `key_set` | boolean | yes |  | Whether you have your own key for it. |
+| `kind` | string | no | default `road` | road: asked for drive routes. data: a flight, train or price source. |
 | `name` | string | yes |  |  |
 | `needs_key` | boolean | yes |  |  |
 | `policy` | string | yes | one of `shared`, `own` | shared: people without their own key use the owner's. own: everyone but the owner brings their own. |
@@ -5893,10 +6569,12 @@ One of these:
 | `headsign` | string | no |  |  |
 | `line` | string | no |  |  |
 | `links` | array of [`JourneyLink`](#journeylink) | no |  |  |
+| `live` | [`JourneyLive`](#journeylive) or null | no |  |  |
 | `locked` | boolean | no |  |  |
 | `meters` | number | no |  |  |
 | `mode` | string | yes |  |  |
 | `notes` | string | no |  |  |
+| `number` | string | no |  |  |
 | `operator` | string | no |  |  |
 | `options` | array of [`JourneyOption`](#journeyoption) | no |  |  |
 | `origin` | [`JourneyPlace`](#journeyplace) | yes |  |  |
@@ -5913,6 +6591,16 @@ One of these:
 |---|---|---|---|---|
 | `label` | string | yes |  |  |
 | `url` | string | yes |  |  |
+
+### JourneyLive
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `delay_minutes` | number or null | no |  |  |
+| `note` | string | no |  |  |
+| `source` | string | no |  |  |
+| `state` | string | yes | one of `on_time`, `late`, `early`, `cancelled`, `scheduled` |  |
+| `updated` | string | no |  |  |
 
 ### JourneyOption
 
@@ -6138,6 +6826,139 @@ One of these:
 | `role` | string | yes | one of `admin`, `user`, `viewer` |  |
 | `user_id` | integer | yes |  |  |
 
+### Observation
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cached` | boolean | yes |  | True when the source's price may be days old. |
+| `carrier` | string | yes |  |  |
+| `created_at` | string (date-time) | yes |  |  |
+| `currency` | string | yes |  |  |
+| `days_ahead` | integer or null | yes |  | Days from the day it was seen to the travel date; null without a travel date. |
+| `depart_hour` | integer or null | yes |  | Hour of departure, UTC, when known. |
+| `destination` | string | yes |  |  |
+| `fare_class` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `kind` | string | yes |  | price, duration or delay. |
+| `lat` | number or null | yes |  |  |
+| `link` | string | yes |  | Where to book or look at it, when the source gave one. |
+| `lon` | number or null | yes |  |  |
+| `mode` | string | yes |  |  |
+| `notes` | string | yes |  |  |
+| `number` | string | yes |  | Flight or train number. |
+| `observed_at` | string (date-time) | yes |  |  |
+| `origin` | string | yes |  |  |
+| `route` | string | yes |  | The route's key: from and to joined by an arrow, such as CMH→MDW or Columbus→Chicago. |
+| `source` | string | yes |  | seen (your own sighting), watch, plan, or the service that quoted it. |
+| `travel_date` | string | yes |  | The day the trip is for, YYYY-MM-DD, or empty. |
+| `trip_id` | string or null | yes |  |  |
+| `updated_at` | string (date-time) | yes |  |  |
+| `value` | number | yes |  | The amount for a price, seconds for a duration, minutes late for a delay (negative: early). |
+
+### Outlook
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `by_days_ahead` | array of [`OutlookDaysAhead`](#outlookdaysahead) | yes |  | Prices only: median and count by days from seeing it to the travel date. |
+| `by_hour` | array of [`OutlookHour`](#outlookhour) | yes |  | Durations only: median and count by hour of departure. |
+| `by_number` | array of [`OutlookNumber`](#outlooknumber) | yes |  | Delays only: per train number, the median and the share more than 15 minutes late. |
+| `by_weekday` | array of [`OutlookWeekday`](#outlookweekday) | yes |  | Prices and durations: median and count by weekday of travel. |
+| `count` | integer | yes |  |  |
+| `currency` | string | yes |  | The currency the prices are in; empty for durations and delays. |
+| `high` | number or null | yes |  | The 90th percentile. |
+| `hint` | string | yes |  | Prices only. good: the latest is below the 25th percentile of its days-ahead bucket (8 or more in it); high: above the 75th; wait: an earlier bucket (fewer days ahead) with 8 or more is cheaper by 5% or more; typical: enough data and none of those; else not_enough_data. |
+| `kind` | string | yes |  |  |
+| `latest` | [`OutlookLatest`](#outlooklatest) or null | yes |  |  |
+| `low` | number or null | yes |  | The 10th percentile. |
+| `mode` | string | yes |  |  |
+| `route` | string | yes |  |  |
+| `typical` | number or null | yes |  | The median: an amount, seconds, or minutes late. |
+
+### OutlookDaysAhead
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `bucket` | string | yes |  | Days from seeing it to the travel date: 0-6, 7-13, 14-27, 28-55 or 56+. |
+| `count` | integer | yes |  |  |
+| `median` | number or null | yes |  |  |
+
+### OutlookHour
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `hour` | integer | yes |  | Hour of departure, UTC. |
+| `median` | number or null | yes |  |  |
+
+### OutlookLatest
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `observed_at` | string (date-time) | yes |  |  |
+| `travel_date` | string | yes |  |  |
+| `value` | number | yes |  |  |
+
+### OutlookNumber
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `late_share` | number | yes |  | The share of runs more than 15 minutes late, 0-1. |
+| `median` | number or null | yes |  | Median minutes late. |
+| `number` | string | yes |  |  |
+
+### OutlookWeekday
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `median` | number or null | yes |  |  |
+| `weekday` | integer | yes |  | Weekday of travel, 0 Monday to 6 Sunday. |
+
+### PaidFare
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes |  |  |
+| `cash` | boolean | yes |  |  |
+| `country` | string | yes |  |  |
+| `created_at` | string (date-time) | yes |  |  |
+| `currency` | string | yes |  |  |
+| `destination` | string | yes |  |  |
+| `id` | string | yes |  |  |
+| `meters` | number or null | yes |  |  |
+| `minutes` | number or null | yes |  |  |
+| `mode` | string | yes |  |  |
+| `notes` | string | yes |  |  |
+| `origin` | string | yes |  |  |
+| `paid_on` | string | yes |  |  |
+| `trip_id` | string or null | yes |  |  |
+| `updated_at` | string (date-time) | yes |  |  |
+
+### PaidFareHistoryPoint
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes |  |  |
+| `paid_on` | string | yes |  |  |
+| `per_km` | number or null | yes |  | Per kilometre, when the distance was 500 m or more. |
+
+### PaidFareSummary
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `count` | integer | yes |  |  |
+| `currency` | string | yes |  |  |
+| `distance_count` | integer | yes |  | How many fares have a distance of 500 m or more. |
+| `first_paid_on` | string | yes |  |  |
+| `history` | array of [`PaidFareHistoryPoint`](#paidfarehistorypoint) | yes |  | What was paid, oldest first, at most 200 (the latest). |
+| `last_paid_on` | string | yes |  |  |
+| `median_amount` | number | yes |  |  |
+| `median_per_km` | number or null | yes |  | Median of amount per kilometre over the fares that went 500 m or more. |
+| `median_per_min` | number or null | yes |  | Median of amount per minute over the fares with minutes. |
+| `mode` | string | yes |  |  |
+| `rate` | [`FareRate`](#farerate) | yes |  | A suggested rate in the shape of the Fares screen. With 3 or more fares that have a distance, a least-squares fit of base + per_km x km; fewer, no base and the median per km. per_min is 0; minimum is the smallest paid. |
+
 ### PortalAccount
 
 | Field | Type | Required | Limits | Description |
@@ -6234,6 +7055,7 @@ One of these:
 | `id` | string | yes |  |  |
 | `key_hint` | string | yes |  | The shared key's last four characters, while one is set. |
 | `key_set` | boolean | yes |  | Whether a shared key is set. |
+| `kind` | string | no | default `road` |  |
 | `name` | string | yes |  |  |
 | `needs_key` | boolean | yes |  |  |
 | `policy` | string | yes | one of `shared`, `own` | shared: people without their own key use the owner's. own: everyone but the owner brings their own. |
@@ -6255,6 +7077,30 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### SweepOption
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `cost_usd` | number | yes |  |  |
+| `costs` | map of number | yes |  |  |
+| `end` | string | yes |  |  |
+| `kind` | string | yes |  |  |
+| `lines` | array of string | yes |  |  |
+| `modes` | array of string | yes |  |  |
+| `seconds` | integer | yes |  |  |
+| `start` | string | yes |  |  |
+| `transfers` | integer | yes |  |  |
+| `uncertain_seconds` | integer | yes |  |  |
+| `waiting_seconds` | integer | yes |  |  |
+
+### SweepSample
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `best` | [`SweepOption`](#sweepoption) or null | yes |  |  |
+| `kinds` | array of [`SweepOption`](#sweepoption) | yes |  |  |
+| `when` | string | yes |  |  |
 
 ### Theme
 
@@ -6326,6 +7172,16 @@ One of these:
 | `transfers` | integer | yes |  |  |
 | `updated_at` | string (date-time) | yes |  |  |
 
+### TripCheck
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `error` | string | yes |  | What went wrong, empty when nothing did. |
+| `note` | string | yes |  | Whether that was the trip's own time or the same weekday and time next week. |
+| `observations` | array of [`Observation`](#observation) | yes |  |  |
+| `recorded` | integer | yes |  |  |
+| `when` | string | yes |  | The time the trip was planned for. |
+
 ### TripSummary
 
 | Field | Type | Required | Limits | Description |
@@ -6396,6 +7252,19 @@ One of these:
 | `show_banner` | boolean | yes |  | Whether the visitor sees a banner saying this is a read-only view. |
 | `user_id` | integer | yes |  |  |
 | `uses` | integer | yes |  | Visits so far. |
+
+### Watch
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `enabled` | boolean | yes |  |  |
+| `every_hours` | integer | yes |  |  |
+| `id` | string | yes |  |  |
+| `last_error` | string | yes |  | What went wrong in the last check, empty when nothing did. |
+| `last_run` | string (date-time) or null | yes |  |  |
+| `next_run` | string (date-time) or null | yes |  |  |
+| `trip_id` | string | yes |  |  |
+| `trip_name` | string | yes |  |  |
 
 ### Webhook
 

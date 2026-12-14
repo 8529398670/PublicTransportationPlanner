@@ -1,0 +1,9 @@
+{"departures":[
+ {"number":"AA 100","status":"Expected","codeshareStatus":"IsOperator","airline":{"name":"American Airlines","iata":"AA"},
+  "departure":{"scheduledTime":{"utc":"2026-12-14 13:30Z","local":"2026-12-14 08:30-05:00"},"revisedTime":{"utc":"2026-12-14 13:50Z","local":"2026-12-14 08:50-05:00"}},
+  "arrival":{"airport":{"iata":"LHR","name":"London Heathrow"}}},
+ {"number":"DL 400","status":"Expected","airline":{"name":"Delta","iata":"DL"},
+  "movement":{"airport":{"iata":"LAX","name":"Los Angeles"},"scheduledTime":{"utc":"2026-12-14 15:00Z","local":"2026-12-14 10:00-05:00"}}},
+ {"number":"UA 7","status":"Expected","airline":{"name":"United","iata":"UA"},
+  "movement":{"airport":{"iata":"LAX"},"scheduledTime":{"utc":"2026-12-14 17:00Z","local":"2026-12-14 12:00-05:00"}}}
+]}

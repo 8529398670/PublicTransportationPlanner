@@ -29,7 +29,7 @@ from typing import Any , Callable
 from app.journey import flights , road , transitous
 from app.journey.fares import in_usd
 from app.journey.geo import SourceError , haversine_m , iso , now_iso , parse_time
-from app.journey.model import FLIGHT , HAIL , MODES , TRANSIT , WALK , WATER , Cost , Itinerary , Leg , Place , family
+from app.journey.model import FLIGHT , HAIL , MODES , TRANSIT , WALK , WATER , Cost , Itinerary , Leg , Link , Live , Place , family , live_state
 
 SORTS = ( "fastest" , "cheapest" , "transfers" , "informal" )
 _pool = concurrent.futures.ThreadPoolExecutor( max_workers=12 , thread_name_prefix="journey" )
@@ -83,6 +83,7 @@ class Sources:
     road: road.RoadContext = field( default_factory=road.RoadContext )
     flights: bool = True
     timeout: float = 25.0
+    data_keys: dict[ str , str ] = field( default_factory=dict )   # app/live sources: aerodatabox, travelpayouts...
 
 
 @dataclass
@@ -194,7 +195,8 @@ def _direct_road( ask: Ask , sources: Sources , origin: Place , destination: Pla
     return out
 
 
-def _flights( ask: Ask , sources: Sources , origin: Place , destination: Place ) -> list[ Itinerary ]:
+def _flights( ask: Ask , sources: Sources , origin: Place , destination: Place , when: str = "" ,
+              problems_out: list | None = None ) -> list[ Itinerary ]:
     if "flight" not in ask.modes or not sources.flights:
         return []
     if haversine_m( origin.point() , destination.point() ) < flights.WORTH_FLYING_M:
@@ -205,23 +207,111 @@ def _flights( ask: Ask , sources: Sources , origin: Place , destination: Place )
                     key=lambda pair: haversine_m( origin.point() , ( pair[ 0 ].lat , pair[ 0 ].lon ) )
                     + haversine_m( destination.point() , ( pair[ 1 ].lat , pair[ 1 ].lon ) ) + ( 0 if pair[ 0 ].large and pair[ 1 ].large else 40000 ) )
     out = []
-    day = ( ask.when or now_iso() )[ :10 ]
+    when = when or ask.when or now_iso()
+    day = when[ :10 ]
     hail_start = _hail( ask , sources , origin )
     hail_end = _hail( ask , sources , destination )
-    for start , end in pairs[ :2 ]:
+    for index , ( start , end ) in enumerate( pairs[ :2 ] ):
         before , after = flights.overheads( start , end )
         legs = []
         if haversine_m( origin.point() , ( start.lat , start.lon ) ) > 500:
             legs.append( road.leg( sources.road , origin , start.place() , hail_start[ 0 ] , choices=hail_start ) )
         flight = flights.flight_leg( start , end , day )
+        if sources.data_keys:
+            ready = parse_time( when ) + timedelta( seconds=( legs[ 0 ].seconds if legs else 0 ) + before )
+            real = _scheduled_flight( sources , start.code , end.code , ready , problems_out )
+            if real is not None:
+                flight = real
+            elif index == 0:   # one priced pair per plan: paid searches are counted
+                _price_flight( sources , flight , start.code , end.code , day , problems_out )
         flight.wait_before = before
         legs.append( flight )
         if haversine_m( destination.point() , ( end.lat , end.lon ) ) > 500:
             last = road.leg( sources.road , end.place() , destination , hail_end[ 0 ] , choices=hail_end )
             last.wait_before = after
             legs.append( last )
-        out.append( Itinerary( legs=legs , sources=[ "flights" ] , warnings=[ "Flight times and fares are estimates." ] ) )
+        timed = not flight.uncertain
+        priced = flight.cost is not None and not flight.cost.estimate
+        warning = ( "" if timed and priced else "Flight fares are estimates." if timed
+                    else "Flight times and fares are estimates." )
+        out.append( Itinerary( legs=legs , sources=[ flight.source or "flights" ] , warnings=[ warning ] if warning else [] ) )
     return out
+
+
+def _scheduled_flight( sources: Sources , origin: str , destination: str , ready , problems_out: list | None ) -> Leg | None:
+    """The first real scheduled flight from origin to destination leaving
+    after ready, as a leg, priced when a price source has a quote for it."""
+    try:
+        from app.live import flights as live_flights , prices as live_prices
+    except ImportError:
+        return None
+    found = []
+    for day in sorted( { ready.date().isoformat() , ( ready + timedelta( days=1 ) ).date().isoformat() } ):
+        try:
+            found += live_flights.schedule( origin , destination , day , sources.data_keys )
+        except SourceError as error:
+            if problems_out is not None:
+                problems_out.append( Problem( "flight schedules" , str( error ) ) )
+            break
+    found = sorted( ( f for f in found if f.departure and parse_time( f.departure ) >= ready ) , key=lambda f: parse_time( f.departure ) )
+    if not found:
+        return None
+    pick = found[ 0 ]
+    estimate = flights.flight_leg( flights.by_code( origin ) , flights.by_code( destination ) , pick.departure[ :10 ] )
+    start , end = parse_time( pick.departure ) , parse_time( pick.arrival ) if pick.arrival else None
+    seconds = ( end - start ).total_seconds() if end else estimate.seconds
+    leg = Leg(
+        mode="flight" , origin=estimate.origin , destination=estimate.destination , seconds=seconds , meters=estimate.meters ,
+        start=iso( start ) , end=iso( end ) if end else "" , line=pick.number , number=pick.number , operator=pick.airline ,
+        source=pick.source , coords=estimate.coords , cost=estimate.cost , links=estimate.links , scheduled=True , uncertain=False ,
+        notes=f"Scheduled flight from {pick.source}." ,
+    )
+    if pick.delay_minutes is not None or pick.state:
+        leg.live = Live( state=live_state( pick.delay_minutes , "cancel" in pick.state.lower() ) , delay_minutes=pick.delay_minutes ,
+                         source=pick.source , updated=now_iso() , note=pick.state )
+    _price_flight( sources , leg , origin , destination , pick.departure[ :10 ] , problems_out )
+    return leg
+
+
+PRICE_SOURCES = { "serpapi": "Google Flights (SerpApi)" , "travelpayouts": "Aviasales (Travelpayouts)" }
+
+
+def _price_flight( sources: Sources , leg: Leg , origin: str , destination: str , day: str , problems_out: list | None ) -> None:
+    """A real fare on a flight leg, from the price sources with a key: the
+    fare of this very flight when the leg has a number and a source lists it,
+    else the cheapest flight that day, with its number and time in the notes."""
+    if not ( sources.data_keys.get( "serpapi" ) or sources.data_keys.get( "travelpayouts" ) ):
+        return
+    try:
+        from app.live import prices as live_prices
+    except ImportError:
+        return
+    try:
+        quotes = live_prices.flight_prices( origin , destination , day , sources.data_keys )
+    except SourceError as error:
+        if problems_out is not None:
+            problems_out.append( Problem( "flight prices" , str( error ) ) )
+        return
+    if not quotes:
+        return
+    number = ( leg.number or "" ).replace( " " , "" )
+    same = [ q for q in quotes if number and q.number and q.number.replace( " " , "" ) == number ]
+    quote = min( same or quotes , key=lambda q: q.amount )
+    leg.cost = Cost( amount=round( quote.amount , 2 ) , currency=quote.currency , estimate=bool( quote.cached or not same ) )
+    where = PRICE_SOURCES.get( quote.source , quote.source )
+    if same:
+        text = f"Fare from {where} for this flight"
+    else:
+        flight = " " . join( part for part in ( quote.carrier , quote.number ) if part )
+        at = quote.depart[ 11:16 ] if len( quote.depart ) > 10 else ""
+        text = f"Cheapest fare that day from {where}" + ( f": {flight}" if flight else "" ) + ( f" at {at} local time" if at else "" )
+    if quote.cached:
+        text += " (may be a few days old)"
+    if quote.level and quote.typical_low is not None and quote.typical_high is not None:
+        text += f". Google rates today's prices {quote.level} (typical {quote.typical_low:.0f}-{quote.typical_high:.0f} {quote.currency})"
+    leg.notes = ( leg.notes.replace( "Estimated: check the search sites for real times and fares." , "Flight time estimated." ) + " " + text + "." ).strip()
+    if quote.link:
+        leg.links = [ Link( label=f"See on {where}" , url=quote.link ) ] + [ link for link in leg.links if link.url != quote.link ]
 
 
 def _hub( stops: list[ dict[ str , Any ] ] , point: tuple[ float , float ] ) -> list[ Place ]:
@@ -397,7 +487,7 @@ def plan_gap( ask: Ask , sources: Sources , origin: Place , destination: Place ,
         for name , fetch in sources.others.items():
             jobs[ name ] = _pool.submit( fetch , origin , destination , when , ask.arrive_by , ask.modes )
     jobs[ "road" ] = _pool.submit( _direct_road , ask , sources , origin , destination )
-    jobs[ "flights" ] = _pool.submit( _flights , ask , sources , origin , destination )
+    jobs[ "flights" ] = _pool.submit( _flights , ask , sources , origin , destination , when , problems )
     found: list[ Itinerary ] = []
     transit_found = False
     for name , job in jobs.items():
@@ -522,6 +612,49 @@ def rank( found: list[ Itinerary ] , sort: str , count: int , arrive_by: bool = 
 # --- the whole trip -------------------------------------------------------------
 
 
+AMTRAK_LIVE_TRAINS = 6   # at most this many train numbers looked up per plan
+
+
+def _amtrak_live( itineraries: list[ Itinerary ] ) -> None:
+    """Amtrak trains leaving within the next day and a half get their live
+    status from Amtraker: late, on time, or not left its first station yet."""
+    try:
+        from app.live import amtraker
+    except ImportError:
+        return
+    now = parse_time( now_iso() )
+    wanted = [ leg for it in itineraries for leg in it.legs
+               if leg.family == TRANSIT and leg.number and "amtrak" in ( leg.operator or "" ).lower() and leg.start
+               and timedelta( hours=-12 ) <= parse_time( leg.start ) - now <= timedelta( hours=36 ) ]
+    runs: dict[ str , list ] = {}
+    for leg in wanted:
+        if leg.number not in runs:
+            if len( runs ) >= AMTRAK_LIVE_TRAINS:
+                continue
+            try:
+                runs[ leg.number ] = amtraker.trains( leg.number )
+            except SourceError:
+                runs[ leg.number ] = []
+        best = None
+        for run in runs[ leg.number ]:
+            for station in run.stations:
+                if haversine_m( ( station.lat , station.lon ) , leg.origin.point() ) > 2000 or not station.scheduled_departure:
+                    continue
+                gap = abs( ( parse_time( station.scheduled_departure ) - parse_time( leg.start ) ).total_seconds() )
+                if gap <= 3 * 3600 and ( best is None or gap < best[ 0 ] ):
+                    best = ( gap , run , station )
+        if best is None:
+            continue
+        _gap , run , station = best
+        delay = None
+        if station.departure and station.scheduled_departure:
+            delay = round( ( parse_time( station.departure ) - parse_time( station.scheduled_departure ) ).total_seconds() / 60 , 1 )
+        elif run.state.lower() != "predeparture":
+            delay = run.delay_minutes
+        leg.live = Live( state=live_state( delay , "cancel" in run.state.lower() ) , delay_minutes=delay , source="amtraker" ,
+                         updated=run.updated_at , note=f"Amtrak {run.number} {run.route}".strip() )
+
+
 def plan( ask: Ask , sources: Sources ) -> Plan:
     problems: list[ Problem ] = []
     gaps: list[ Gap ] = []
@@ -542,6 +675,7 @@ def plan( ask: Ask , sources: Sources ) -> Plan:
         best = gaps[ -1 ].itineraries[ 0 ] if gaps[ -1 ].itineraries else None
         if best and best.legs and best.legs[ -1 ].end:
             when = best.legs[ -1 ].end
+    _amtrak_live( [ it for gap in gaps for it in gap.itineraries ] )
     trip = None
     if all( gap.itineraries for gap in gaps ):
         legs = [ leg for gap in gaps for leg in gap.itineraries[ 0 ].legs ]
@@ -586,3 +720,56 @@ def to_network( sources: Sources , place: Place , ask: Ask , most: int = 5 ) -> 
 
 
 __all__ = [ "Ask" , "Fixed" , "Plan" , "Problem" , "SORTS" , "Sources" , "plan" , "to_network" , "WALK" ]
+
+
+# --- the best time to go -----------------------------------------------------------
+
+SWEEP_KINDS = ( "transit" , "road" , "flight" )
+SWEEP_WORKERS = 2   # Transitous is a shared free service: be gentle
+
+
+@dataclass
+class Sample:
+    """One asked time and, per kind, the best whole trip found from it."""
+
+    when: str
+    best: Itinerary | None
+    kinds: dict[ str , Itinerary ] = field( default_factory=dict )
+
+
+def _join( gaps: list[ Gap ] , pick: Callable[ [ list[ Itinerary ] ] , Itinerary | None ] ) -> Itinerary | None:
+    chosen = []
+    for gap in gaps:
+        it = pick( gap.itineraries ) or ( gap.itineraries[ 0 ] if gap.itineraries else None )
+        if it is None:
+            return None
+        chosen.append( it )
+    return Itinerary( legs=[ leg for it in chosen for leg in it.legs ] , sources=sorted( { s for it in chosen for s in it.sources } ) ,
+                      warnings=[ w for it in chosen for w in it.warnings ] )
+
+
+def sweep( ask: Ask , sources: Sources , times: list[ str ] ) -> tuple[ list[ Sample ] , list[ Problem ] ]:
+    """Plans the same trip leaving (or arriving) at each of times, a few at a
+    time, and keeps the best trip of each kind from each: the planner's own
+    answer to "when should I go?". Road and flight times barely move with the
+    clock here (no traffic, estimated flights); transit is what changes."""
+    from dataclasses import replace
+
+    def one( when: str ) -> tuple[ Sample , list[ Problem ] ]:
+        mine = replace( ask , when=when , fixed=dict( ask.fixed ) , points=list( ask.points ) )
+        planned = plan( mine , sources )
+        sample = Sample( when=when , best=planned.trip )
+        for kind in SWEEP_KINDS:
+            joined = _join( planned.gaps , lambda its , k=kind: next( ( it for it in its if _kind( it ) == k ) , None ) )
+            if joined is not None and _kind( joined ) == kind:
+                sample.kinds[ kind ] = joined
+        return sample , planned.problems
+
+    samples: list[ Sample ] = []
+    problems: dict[ tuple[ str , str ] , Problem ] = {}
+    with concurrent.futures.ThreadPoolExecutor( max_workers=SWEEP_WORKERS ) as pool:
+        for sample , found in pool.map( one , times ):
+            samples.append( sample )
+            for problem in found:
+                problems.setdefault( ( problem.source , problem.message ) , problem )
+    return samples , list( problems.values() )

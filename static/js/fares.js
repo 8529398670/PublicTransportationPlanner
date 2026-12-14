@@ -15,6 +15,8 @@ const Fares = {
   shared: false,
   // The server's answer for this.country: defaults, shared and mine.
   data: null,
+  // What the person paid in this.country (/api/paid-fares/summary), by mode.
+  paid: {},
   known: [],
 
   async init( me ) {
@@ -93,9 +95,25 @@ const Fares = {
       return;
     }
     this.country = code;
+    await this.loadPaid( code );
     const picker = Dom.get( "fares-country" );
     picker.value = this.known.some( ( item ) => item.country === code ) ? code : "";
     this.render();
+  },
+
+  // The summary of the fares the person logged in this country, which a row may
+  // offer as a rate. It is only a hint, so a failure leaves the screen as it was.
+  async loadPaid( code ) {
+    this.paid = {};
+    try {
+      const data = await Api.request( "/api/paid-fares/summary" + Api.query( { country: code } ) );
+      data.summaries.forEach( ( item ) => {
+        const key = item.mode + "/" + item.currency;
+        this.paid[ key ] = item;
+      } );
+    } catch ( error ) {
+      this.paid = {};
+    }
   },
 
   // --- what applies -----------------------------------------------------------
@@ -163,10 +181,39 @@ const Fares = {
       if ( mine ) input.value = this.amount( mine[ field ] );
       return Dom.el( "td" , { children: [ input ] } );
     } );
+    const currency = own ? own.currency : base.currency;
     return Dom.el( "tr" , { children: [
       Dom.el( "th" , { class: "text-nowrap" , attrs: { scope: "row" } , text: name } ),
-      Dom.el( "td" , { class: "small text-body-secondary" , text: mine ? this.summary( mine , own.currency ) : this.summary( shown , base.currency ) } ),
+      Dom.el( "td" , { class: "small text-body-secondary" , children: [
+        Dom.el( "div" , { text: mine ? this.summary( mine , own.currency ) : this.summary( shown , base.currency ) } ),
+        this.paidHint( mode , currency , inputs ),
+      ].filter( Boolean ) } ),
       ...inputs,
+    ] } );
+  },
+
+  // "From what you paid (N fares): X/km" with a Use button that types the
+  // suggested rate into the row's boxes. Nothing is saved until Save fares.
+  // Null when nothing was logged for this ride in the table's currency.
+  paidHint( mode , currency , cells ) {
+    const found = this.paid[ mode + "/" + currency ];
+    if ( !found || !found.distance_count ) return null;
+    const text = I18n.get( "fares.paid_hint" )
+      .replace( "{count}" , () => String( found.count ) )
+      .replace( "{per_km}" , () => String( Math.round( found.rate.per_km * 100 ) / 100 ) )
+      .replace( "{currency}" , () => currency );
+    return Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2 mt-1" , children: [
+      Dom.el( "span" , { text: text } ),
+      Dom.el( "button" , {
+        class: "btn btn-sm btn-outline-primary py-0",
+        attrs: { type: "button" },
+        text: I18n.get( "fares.paid_use" ),
+        on: { click: () => {
+          this.FIELDS.forEach( ( field , index ) => {
+            cells[ index ].querySelector( "input" ).value = this.amount( found.rate[ field ] );
+          } );
+        } },
+      } ),
     ] } );
   },
 

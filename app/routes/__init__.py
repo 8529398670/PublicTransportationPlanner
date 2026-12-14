@@ -61,8 +61,10 @@ from app.routes import (
     meta ,
     metrics ,
     mirrors ,
+    observations ,
     openapi ,
     owner_instances ,
+    paid_fares ,
     passwords ,
     places ,
     portal ,
@@ -76,6 +78,7 @@ from app.routes import (
     two_factor ,
     user_data ,
     view_links ,
+    watches ,
     webhooks ,
 )
 from app.routes.api_keys import RequireAPIKeys
@@ -183,8 +186,10 @@ MODULES = [
     meta ,
     metrics ,
     mirrors ,
+    observations ,
     openapi ,
     owner_instances ,
+    paid_fares ,
     passwords ,
     places ,
     portal ,
@@ -198,6 +203,7 @@ MODULES = [
     two_factor ,
     user_data ,
     view_links ,
+    watches ,
     webhooks ,
 ]
 

@@ -3,7 +3,7 @@ tools return. Built from the composer's dataclasses with msgspec.convert, so
 the API reference documents every field."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar , Literal
 
 import msgspec
 
@@ -49,6 +49,17 @@ class OptionOut( Reply ):
     links: list[ LinkOut ] = []
 
 
+class LiveOut( Reply ):
+    """What a live feed says about the ride: on time, late by how much, or cancelled."""
+
+    api_name: ClassVar[ str ] = "JourneyLive"
+    state: Literal[ "on_time" , "late" , "early" , "cancelled" , "scheduled" ]
+    delay_minutes: float | None = None
+    source: str = ""
+    updated: str = ""
+    note: str = ""
+
+
 class LegOut( Reply ):
     """One part of a trip, in one mode."""
 
@@ -74,6 +85,8 @@ class LegOut( Reply ):
     options: list[ OptionOut ] = []
     notes: str = ""
     wait_before: float = 0.0
+    number: str = ""
+    live: LiveOut | None = None
 
 
 class ItineraryOut( Reply ):

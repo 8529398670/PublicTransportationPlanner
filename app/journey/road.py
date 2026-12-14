@@ -66,9 +66,13 @@ def leg( ctx: RoadContext , origin: Place , destination: Place , mode: str , * ,
     currency_overrides = ctx.overrides.get( code ) if code else None
     _currency , _rates , apps , _hail = fares.country( code )
 
+    basis: dict[ str , str ] = {}
+
     def priced( name: str ) -> tuple[ float , Any , list[ Link ] ]:
         seconds = mode_seconds( name , drive_seconds , meters )
-        cost = fares.estimate( name , meters , seconds , code , currency_overrides )
+        cost , where = fares.taxi_price( name , meters , seconds , origin.point() , destination.point() , code , currency_overrides )
+        if where:
+            basis[ name ] = where
         out_links: list[ Link ] = []
         if name == "rideshare":
             out_links = [ found for found in ( links.rideshare( app , origin , destination ) for app in apps ) if found ]
@@ -87,6 +91,8 @@ def leg( ctx: RoadContext , origin: Place , destination: Place , mode: str , * ,
     notes = ""
     if family( mode ) == HAIL and apps and mode == "rideshare":
         notes = "Apps here: " + ", " . join( apps )
+    if basis.get( "taxi" ):
+        notes = ( notes + " " if notes else "" ) + ( basis[ "taxi" ] if mode == "taxi" else "Taxi: " + basis[ "taxi" ] )
     return Leg(
         mode=mode , origin=origin , destination=destination , seconds=round( seconds ) , meters=round( meters ) ,
         source=source_hint or source , coords=coords , cost=cost , uncertain=uncertain or family( mode ) == HAIL and mode not in ( "taxi" , "rideshare" ) ,
@@ -125,9 +131,12 @@ def relabel( ctx: RoadContext , car_leg: Leg , hail: tuple[ str , ... ] ) -> Leg
     currency_overrides = ctx.overrides.get( code ) if code else None
     _currency , _rates , apps , _common = fares.country( code )
     options = []
+    where = ""
     for name in hail:
         seconds = mode_seconds( name , car_leg.seconds , car_leg.meters )
-        cost = fares.estimate( name , car_leg.meters , seconds , code , currency_overrides )
+        cost , source_note = fares.taxi_price( name , car_leg.meters , seconds , car_leg.origin.point() , car_leg.destination.point() , code , currency_overrides )
+        if source_note:
+            where = source_note if name == hail[ 0 ] else where or "Taxi: " + source_note
         option_links = [ found for found in ( links.rideshare( app , car_leg.origin , car_leg.destination ) for app in apps ) if found ] if name == "rideshare" else []
         options.append( Option( mode=name , seconds=round( seconds ) , cost=cost , links=option_links ) )
     first = options[ 0 ]
@@ -141,6 +150,8 @@ def relabel( ctx: RoadContext , car_leg: Leg , hail: tuple[ str , ... ] ) -> Leg
     extra = max( 0.0 , first.seconds - car_leg.seconds )
     car_leg.seconds = first.seconds
     car_leg.notes = ( car_leg.notes + " " if car_leg.notes else "" ) + ( f"Allow {round( extra / 60 )} min more than a private car." if extra >= 60 else "" )
+    if where:
+        car_leg.notes = ( car_leg.notes + " " if car_leg.notes else "" ) + where
     return car_leg
 
 

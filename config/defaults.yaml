@@ -139,7 +139,7 @@ server:
   # make per window before getting 429s. Files the page loads (/js, /css,
   # /vendor, images) do not count: index.html alone pulls in over twenty.
   body_limit_bytes: 1048576        # 1 MiB [restart]
-  rate_limit_max: 120              # [live]
+  rate_limit_max: 600              # [live]
   rate_limit_window_seconds: 60    # [live]
 
   # Signing in and joining through an invite link have their own budget, out
@@ -381,6 +381,12 @@ provider_keys:
   mapbox: ""
   google: ""
   here: ""
+  # Data sources (flight schedules, prices, Amtrak fares), not routing engines.
+  aerodatabox: ""
+  aviationstack: ""
+  travelpayouts: ""
+  serpapi: ""
+  parsebot: ""
 
 # [scripts] Read by docker/run.sh, which applies a change the next time it
 # runs. Edit these on the host: inside the container they are read-only.

@@ -585,6 +585,7 @@ const Dom = {
     if ( field.maxLength ) input.maxLength = field.maxLength;
     if ( field.min != null ) input.min = field.min;
     if ( field.max != null ) input.max = field.max;
+    if ( field.step != null ) input.step = field.step;
     if ( field.value != null ) input.value = field.value;
     return {
       name: field.name,

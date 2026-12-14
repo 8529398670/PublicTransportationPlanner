@@ -97,6 +97,11 @@ class Engine:
     fetch: Callable[ [ Points , Ask , str , str , float ] , list[ Candidate ] ] = field( repr=False , compare=False )
     # The Ask fields it can act on (freeways, major, unpaved, tracks).
     honours: frozenset[ str ] = frozenset()
+    # "road": asked for drive routes. "data": a flight, train or price data
+    # source (app/live) keyed the same way but never asked for routing; its
+    # fetch is unused and test( key , timeout ) -> message proves the key.
+    kind: str = "road"
+    test: Callable[ [ str , float ] , str ] | None = field( default=None , repr=False , compare=False )
 
 
 # --- HTTP ---------------------------------------------------------------------

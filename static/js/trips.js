@@ -7,6 +7,8 @@
 // again for now" then asks for the same trip with the time cleared.
 const Trips = {
   me: null,
+  // The person's watches, by trip id (/api/watches), for the Watch column.
+  watches: {},
 
   async init( me ) {
     this.me = me;
@@ -73,12 +75,19 @@ const Trips = {
       Dom.el( "td" , { class: "text-nowrap" , text: Plan.duration( trip.seconds ) } ),
       Dom.el( "td" , { class: "text-nowrap" , text: Plan.costs( trip.costs ) } ),
       Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.when( trip.created_at ) ] } ),
+      Dom.el( "td" , { class: "text-nowrap" , children: [ this.watchSwitch( trip ) ] } ),
       Dom.el( "td" , { class: "text-nowrap" , children: [ Dom.rowActions( trip.name , [
         Dom.el( "button" , {
           class: "btn btn-sm btn-outline-primary",
           attrs: { type: "button" },
           text: I18n.get( "trips.open_button" ),
           on: { click: () => this.open( trip ) },
+        } ),
+        Dom.el( "button" , {
+          class: "btn btn-sm btn-outline-secondary",
+          attrs: { type: "button" },
+          text: I18n.get( "trips.history_button" ),
+          on: { click: () => PriceHistory.showTrip( trip , this.watches[ trip.id ] || null ) },
         } ),
         Dom.el( "button" , {
           class: "btn btn-sm btn-outline-secondary",
@@ -97,7 +106,49 @@ const Trips = {
     Dom.get( "trips-table" ).querySelector( "tbody" ).appendChild( Dom.el( "tr" , { children: cells } ) );
   },
 
+  // The Watch column's switch: on while the trip is watched.
+  watchSwitch( trip ) {
+    const watch = this.watches[ trip.id ];
+    const id = "trip-watch-" + trip.id;
+    const box = Dom.el( "input" , {
+      class: "form-check-input",
+      attrs: { type: "checkbox" , role: "switch" , id: id , "data-write": "" , "aria-label": I18n.get( "trips.watch_label" ).replace( "{name}" , () => trip.name ) },
+      on: { change: () => this.setWatch( trip , box.checked ) },
+    } );
+    box.checked = Boolean( watch && watch.enabled );
+    const children = [ box ];
+    if ( box.checked ) children.push( Dom.el( "label" , { class: "form-check-label small text-body-secondary ms-2" , attrs: { for: id } , text: I18n.get( "trips.watch_help" ).replace( "{hours}" , () => String( watch.every_hours ) ) } ) );
+    return Dom.el( "div" , { class: "form-check form-switch mb-0" , children: children } );
+  },
+
+  async setWatch( trip , on ) {
+    const base = "/api/trips/" + encodeURIComponent( trip.id );
+    const turn = ( now ) => Api.post( base + ( now ? "/watch" : "/unwatch" ) );
+    try {
+      await Undo.run( {
+        label: I18n.get( on ? "undo.watch_on" : "undo.watch_off" ),
+        toast: true,
+        do: async () => { await turn( on ); await this.refresh(); },
+        undo: async () => { await turn( !on ); await this.refresh(); },
+      } );
+    } catch ( error ) {
+      App.showError( error.message );
+      await this.refresh();
+    }
+  },
+
+  async loadWatches() {
+    try {
+      const data = await Api.request( "/api/watches" + Api.query( { limit: 1000 } ) );
+      this.watches = {};
+      data.watches.forEach( ( watch ) => { this.watches[ watch.trip_id ] = watch; } );
+    } catch ( error ) {
+      this.watches = {};
+    }
+  },
+
   async refresh() {
+    await this.loadWatches();
     const params = Pager.params( "trips-table" );
     const fetchPage = ( offset ) => Api.request( "/api/trips" + Api.query( { offset: offset , ...params } ) );
     return Pager.load( "trips-table" , "trips" , fetchPage , this.renderRow.bind( this ) );

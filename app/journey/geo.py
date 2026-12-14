@@ -82,6 +82,10 @@ _lock = threading.Lock()
 _cache: OrderedDict[ str , tuple[ float , Any ] ] = OrderedDict()
 
 
+# How often a 429 (too many requests) is waited out before giving up.
+RETRIES_429 = 2
+
+
 def get_json( url: str , params: dict[ str , Any ] | list[ tuple[ str , Any ] ] | None = None , * ,
               headers: dict[ str , str ] | None = None , body: Any = None , timeout: float = 20.0 ,
               cache: bool = True ) -> Any:
@@ -102,18 +106,30 @@ def get_json( url: str , params: dict[ str , Any ] | list[ tuple[ str , Any ] ] 
         sent[ "Content-Type" ] = "application/json"
     sent.update( headers or {} )
     request = urllib.request.Request( full , data=data , headers=sent , method="POST" if data is not None else "GET" )
-    try:
-        with urllib.request.urlopen( request , timeout=timeout ) as response:  # noqa: S310 -- configured https addresses
-            answer = json.loads( response.read() )
-    except urllib.error.HTTPError as error:
-        detail = ""
+    host = urllib.parse.urlsplit( url ).netloc
+    for attempt in range( RETRIES_429 + 1 ):
         try:
-            detail = error.read()[ :300 ].decode( "utf-8" , "replace" )
-        except OSError:
-            pass
-        raise SourceError( f"HTTP {error.code} from {urllib.parse.urlsplit( url ).netloc}: {detail}".strip() ) from None
-    except ( OSError , ValueError ) as error:
-        raise SourceError( f"no answer from {urllib.parse.urlsplit( url ).netloc}: {error}" ) from None
+            with urllib.request.urlopen( request , timeout=timeout ) as response:  # noqa: S310 -- configured https addresses
+                answer = json.loads( response.read() )
+            break
+        except urllib.error.HTTPError as error:
+            if error.code == 429 and attempt < RETRIES_429:
+                # A shared free service asking us to slow down: wait as told (briefly) and try once more.
+                wait = error.headers.get( "Retry-After" , "" ) if error.headers else ""
+                time.sleep( min( float( wait ) if wait.replace( "." , "" , 1 ).isdigit() else 1.5 * ( attempt + 1 ) , 6.0 ) )
+                continue
+            detail = ""
+            try:
+                detail = error.read()[ :300 ].decode( "utf-8" , "replace" )
+            except OSError:
+                pass
+            if "<html" in detail.lower():
+                detail = ""   # an error page, not a message
+            if error.code == 429:
+                detail = "too many requests just now; try again in a minute"
+            raise SourceError( f"HTTP {error.code} from {host}: {detail}".strip().rstrip( ":" ) ) from None
+        except ( OSError , ValueError ) as error:
+            raise SourceError( f"no answer from {host}: {error}" ) from None
     if cache:
         with _lock:
             _cache[ marker ] = ( time.time() , answer )

@@ -7,12 +7,22 @@ themselves) replace any of them; app/models/fares.py keeps those, and
 estimate() takes the overrides first.
 
 A country not listed falls back to a price tier in US dollars.
+
+Official city meter rates and fixed airport fares (app/journey/data/city_rates.yaml)
+are looked up with city_at() and flat_fare(); taxi_price() picks, in order, the
+person's own taxi fare, an official flat fare, the city meter rate, then the
+country rate.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+import yaml
+
+from app.journey.geo import haversine_m
 from app.journey.model import Cost
 
 
@@ -222,3 +232,224 @@ def _round( amount: float ) -> float:
     if amount >= 20:
         return float( round( amount ) )
     return round( amount , 2 )
+
+
+# --- Official city taxi rates ------------------------------------------------
+
+CITY_RATES_FILE = Path( __file__ ).parent / "data" / "city_rates.yaml"
+# A meter charges its waiting rate only while the car is slow or stopped. Charge it
+# for this share of a ride, not all of it.
+TIME_SHARE = 0.3
+# A trip only uses a city's meter when it ends within this many radii of its centre.
+TRIP_REACH = 1.5
+
+Circle = tuple[ float , float , float ]   # lat, lon, radius in km
+
+
+@dataclass( frozen=True )
+class CityRate:
+    id: str
+    name: str
+    country: str
+    lat: float
+    lon: float
+    radius_km: float
+    currency: str
+    rate: Rate
+    included_km: float
+    tiers: tuple[ tuple[ float , float ] , ... ]
+    extras: float
+    confidence: str
+    surcharges: str
+    notes: str
+    source: str
+    effective: str
+    checked: str
+
+
+@dataclass( frozen=True )
+class FlatFare:
+    name: str
+    origin: tuple[ Circle , ... ]
+    destination: tuple[ Circle , ... ]
+    amount: float
+    plus: float
+    currency: str
+    notes: str
+    source: str
+    effective: str
+    checked: str
+
+
+CITY_FIELDS = ( "id" , "name" , "country" , "lat" , "lon" , "radius_km" , "currency" , "rate" , "source" , "effective" , "checked" )
+RATE_FIELDS = ( "base" , "per_km" , "per_min" , "minimum" )
+FLAT_FIELDS = ( "name" , "from" , "to" , "amount" , "currency" , "source" , "effective" , "checked" )
+
+
+def _circles( raw: Any , where: str ) -> tuple[ Circle , ... ]:
+    items = raw if isinstance( raw , list ) else [ raw ]
+    out = []
+    for item in items:
+        if not isinstance( item , dict ) or not all( key in item for key in ( "lat" , "lon" , "radius_km" ) ):
+            raise ValueError( f"{where}: a place needs lat, lon and radius_km" )
+        out.append( ( float( item[ "lat" ] ) , float( item[ "lon" ] ) , float( item[ "radius_km" ] ) ) )
+    if not out:
+        raise ValueError( f"{where}: no places" )
+    return tuple( out )
+
+
+def _text( value: Any ) -> str:
+    return str( value ) if value is not None else ""
+
+
+def parse_city_rates( data: Any ) -> tuple[ tuple[ CityRate , ... ] , tuple[ FlatFare , ... ] ]:
+    """The cities and flat fares of a city_rates.yaml document. Raises ValueError
+    naming the entry when a field is missing."""
+    if not isinstance( data , dict ):
+        raise ValueError( "city rates: expected a mapping" )
+    cities = []
+    for raw in data.get( "cities" ) or []:
+        name = _text( raw.get( "id" ) or raw.get( "name" ) )
+        missing = [ key for key in CITY_FIELDS if raw.get( key ) in ( None , "" ) ]
+        if missing:
+            raise ValueError( f"city {name}: missing {', '.join( missing )}" )
+        rate = raw[ "rate" ]
+        absent = [ key for key in RATE_FIELDS if key not in rate ]
+        if absent:
+            raise ValueError( f"city {name}: rate is missing {', '.join( absent )}" )
+        tiers = tuple( sorted( ( float( tier[ "from_km" ] ) , float( tier[ "per_km" ] ) ) for tier in rate.get( "tiers" ) or [] ) )
+        cities.append( CityRate(
+            id=raw[ "id" ] , name=raw[ "name" ] , country=str( raw[ "country" ] ).upper() , lat=float( raw[ "lat" ] ) , lon=float( raw[ "lon" ] ) ,
+            radius_km=float( raw[ "radius_km" ] ) , currency=raw[ "currency" ] ,
+            rate=Rate( float( rate[ "base" ] ) , float( rate[ "per_km" ] ) , float( rate[ "per_min" ] ) , float( rate[ "minimum" ] ) ) ,
+            included_km=float( rate.get( "included_km" ) or 0 ) , tiers=tiers , extras=float( rate.get( "extras" ) or 0 ) ,
+            confidence=_text( raw.get( "confidence" ) or "official" ) , surcharges=_text( raw.get( "surcharges" ) ) , notes=_text( raw.get( "notes" ) ) ,
+            source=raw[ "source" ] , effective=_text( raw[ "effective" ] ) , checked=_text( raw[ "checked" ] ) ,
+        ) )
+    flats = []
+    for raw in data.get( "flat_fares" ) or []:
+        name = _text( raw.get( "name" ) )
+        missing = [ key for key in FLAT_FIELDS if raw.get( key ) in ( None , "" ) ]
+        if missing:
+            raise ValueError( f"flat fare {name}: missing {', '.join( missing )}" )
+        flats.append( FlatFare(
+            name=name , origin=_circles( raw[ "from" ] , f"flat fare {name}: from" ) , destination=_circles( raw[ "to" ] , f"flat fare {name}: to" ) ,
+            amount=float( raw[ "amount" ] ) , plus=float( raw.get( "plus" ) or 0 ) , currency=raw[ "currency" ] , notes=_text( raw.get( "notes" ) ) ,
+            source=raw[ "source" ] , effective=_text( raw[ "effective" ] ) , checked=_text( raw[ "checked" ] ) ,
+        ) )
+    return tuple( cities ) , tuple( flats )
+
+
+def load_city_rates( path: Path | None = None ) -> tuple[ tuple[ CityRate , ... ] , tuple[ FlatFare , ... ] ]:
+    with open( path or CITY_RATES_FILE , encoding="utf-8" ) as handle:
+        return parse_city_rates( yaml.safe_load( handle ) )
+
+
+@lru_cache( maxsize=1 )
+def _city_data() -> tuple[ tuple[ CityRate , ... ] , tuple[ FlatFare , ... ] ]:
+    """Read once. A missing or broken file means no city rates, never a failed plan."""
+    try:
+        return load_city_rates()
+    except ( OSError , ValueError , KeyError , TypeError , yaml.YAMLError ):
+        return ( () , () )
+
+
+def cities() -> tuple[ CityRate , ... ]:
+    return _city_data()[ 0 ]
+
+
+def flat_fares() -> tuple[ FlatFare , ... ]:
+    return _city_data()[ 1 ]
+
+
+def city_at( lat: float , lon: float ) -> CityRate | None:
+    """The city whose official meter rate covers this point (the nearest centre
+    when two overlap)."""
+    best: tuple[ float , CityRate ] | None = None
+    for city in cities():
+        away = haversine_m( ( lat , lon ) , ( city.lat , city.lon ) )
+        if away <= city.radius_km * 1000 and ( best is None or away < best[ 0 ] ):
+            best = ( away , city )
+    return best[ 1 ] if best else None
+
+
+def _inside( point: tuple[ float , float ] , circles: tuple[ Circle , ... ] ) -> float | None:
+    """The distance in metres to the nearest centre of the circles holding the point, or None."""
+    best = None
+    for lat , lon , radius in circles:
+        away = haversine_m( point , ( lat , lon ) )
+        if away <= radius * 1000 and ( best is None or away < best ):
+            best = away
+    return best
+
+
+def flat_fare( a: tuple[ float , float ] , b: tuple[ float , float ] ) -> FlatFare | None:
+    """An official fixed fare between two points (airport and city, either way)."""
+    best: tuple[ float , FlatFare ] | None = None
+    for flat in flat_fares():
+        near = None
+        for start , end in ( ( a , b ) , ( b , a ) ):
+            first = _inside( start , flat.origin )
+            second = _inside( end , flat.destination )
+            if first is not None and second is not None and ( near is None or first + second < near ):
+                near = first + second
+        if near is not None and ( best is None or near < best[ 0 ] ):
+            best = ( near , flat )
+    return best[ 1 ] if best else None
+
+
+def _distance_charge( city: CityRate , km: float ) -> float:
+    steps = city.tiers or ( ( 0.0 , city.rate.per_km ) , )
+    total = 0.0
+    for index , ( start , per_km ) in enumerate( steps ):
+        end = steps[ index + 1 ][ 0 ] if index + 1 < len( steps ) else float( "inf" )
+        low = max( start , city.included_km )
+        high = min( end , km )
+        if high > low:
+            total += ( high - low ) * per_km
+    return total
+
+
+def city_cost( city: CityRate , meters: float , seconds: float ) -> Cost:
+    """What the city's meter reads for a ride: the flag fall, the distance, the
+    waiting rate for the share of the ride spent slow, the always-charged
+    surcharges, and at least the minimum."""
+    amount = city.rate.base + city.extras + _distance_charge( city , meters / 1000 ) + city.rate.per_min * TIME_SHARE * seconds / 60
+    return Cost( amount=_round( max( amount , city.rate.minimum ) ) , currency=city.currency , estimate=True )
+
+
+def flat_cost( flat: FlatFare ) -> Cost:
+    return Cost( amount=round( flat.amount + flat.plus , 2 ) , currency=flat.currency , estimate=True )
+
+
+def _money( amount: float ) -> str:
+    return f"{amount:,.2f}" if amount != int( amount ) else f"{int( amount ):,}"
+
+
+def flat_note( flat: FlatFare ) -> str:
+    extra = f" plus {_money( flat.plus )} in surcharges" if flat.plus else ""
+    return f"Official flat fare, {flat.name}: {_money( flat.amount )} {flat.currency}{extra}, tolls and tip extra."
+
+
+def city_note( city: CityRate ) -> str:
+    word = { "official": "Official" , "derived": "Official (derived)" , "press": "Reported" }.get( city.confidence , "Official" )
+    return f"{word} {city.name} meter rate."
+
+
+def taxi_price( mode: str , meters: float , seconds: float , origin: tuple[ float , float ] , destination: tuple[ float , float ] ,
+                code: str , overrides: dict[ str , Any ] | None = None ) -> tuple[ Cost | None , str ]:
+    """The cost of a ride and, for a taxi, where the price came from. A taxi is
+    priced from, in order: the person's own taxi fare for the country, an
+    official flat fare matching both ends, the city's meter rate, the country
+    rate. Every other mode uses estimate() as before."""
+    if mode != "taxi":
+        return estimate( mode , meters , seconds , code , overrides ) , ""
+    if overrides and ( overrides.get( "rates" ) or {} ).get( "taxi" ):
+        return estimate( mode , meters , seconds , code , overrides ) , "Your own taxi fare."
+    flat = flat_fare( origin , destination )
+    if flat:
+        return flat_cost( flat ) , flat_note( flat )
+    city = city_at( origin[ 0 ] , origin[ 1 ] )
+    if city and haversine_m( destination , ( city.lat , city.lon ) ) <= city.radius_km * 1000 * TRIP_REACH:
+        return city_cost( city , meters , seconds ) , city_note( city )
+    return estimate( mode , meters , seconds , code , overrides ) , ""

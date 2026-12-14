@@ -14,7 +14,7 @@ config.yaml's providers section; an empty address switches that engine off.
 """
 from __future__ import annotations
 
-from app.roads.providers import google , graphhopper , here , mapbox , ors , osrm , tomtom , valhalla
+from app.roads.providers import data , google , graphhopper , here , mapbox , ors , osrm , tomtom , valhalla
 from app.roads.providers.base import Candidate , Engine , ProviderError
 
 ENGINES: dict[ str , Engine ] = {
@@ -28,6 +28,7 @@ ENGINES: dict[ str , Engine ] = {
         here.ENGINE ,
         mapbox.ENGINE ,
         google.ENGINE ,
+        *data.ENGINES ,
     )
 }
 

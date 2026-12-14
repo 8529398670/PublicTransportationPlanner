@@ -83,6 +83,22 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`local_rides`](#local_rides) | [`GET /api/journey/local`](api.md#get-apijourneylocal) | any key | Local rides and fares |
 | [`mint_api_key`](#mint_api_key) | [`POST /api/keys/self/mint`](api.md#post-apikeysselfmint) | any key | Make a short-lived key for an agent |
 | [`my_storage`](#my_storage) | [`GET /api/account/storage`](api.md#get-apiaccountstorage) | any key | Your storage |
+| [`observations_add`](#observations_add) | [`POST /api/observations`](api.md#post-apiobservations) | any key | Log a price you saw |
+| [`observations_delete`](#observations_delete) | [`POST /api/observations/{observation_id}/delete`](api.md#post-apiobservationsobservation_iddelete) | any key | Delete a price you logged |
+| [`observations_delete_bulk`](#observations_delete_bulk) | [`POST /api/bulk/observations/delete`](api.md#post-apibulkobservationsdelete) | any key | Delete a price you logged, for many at once |
+| [`observations_list`](#observations_list) | [`GET /api/observations`](api.md#get-apiobservations) | any key | List what you saw and what checks recorded |
+| [`observations_outlook`](#observations_outlook) | [`GET /api/observations/outlook`](api.md#get-apiobservationsoutlook) | any key | What your observations say about a route |
+| [`observations_restore`](#observations_restore) | [`POST /api/observations/{observation_id}/restore`](api.md#post-apiobservationsobservation_idrestore) | any key | Restore a deleted price |
+| [`observations_restore_bulk`](#observations_restore_bulk) | [`POST /api/bulk/observations/restore`](api.md#post-apibulkobservationsrestore) | any key | Restore a deleted price, for many at once |
+| [`observations_update`](#observations_update) | [`POST /api/observations/{observation_id}/update`](api.md#post-apiobservationsobservation_idupdate) | any key | Change a price you logged |
+| [`paid_fares_add`](#paid_fares_add) | [`POST /api/paid-fares`](api.md#post-apipaid-fares) | any key | Log a fare you paid |
+| [`paid_fares_delete`](#paid_fares_delete) | [`POST /api/paid-fares/{fare_id}/delete`](api.md#post-apipaid-faresfare_iddelete) | any key | Delete a paid fare |
+| [`paid_fares_delete_bulk`](#paid_fares_delete_bulk) | [`POST /api/bulk/paid-fares/delete`](api.md#post-apibulkpaid-faresdelete) | any key | Delete a paid fare, for many at once |
+| [`paid_fares_list`](#paid_fares_list) | [`GET /api/paid-fares`](api.md#get-apipaid-fares) | any key | List the fares you paid |
+| [`paid_fares_restore`](#paid_fares_restore) | [`POST /api/paid-fares/{fare_id}/restore`](api.md#post-apipaid-faresfare_idrestore) | any key | Restore a deleted paid fare |
+| [`paid_fares_restore_bulk`](#paid_fares_restore_bulk) | [`POST /api/bulk/paid-fares/restore`](api.md#post-apibulkpaid-faresrestore) | any key | Restore a deleted paid fare, for many at once |
+| [`paid_fares_summary`](#paid_fares_summary) | [`GET /api/paid-fares/summary`](api.md#get-apipaid-faressummary) | any key | What your paid fares add up to |
+| [`paid_fares_update`](#paid_fares_update) | [`POST /api/paid-fares/{fare_id}/update`](api.md#post-apipaid-faresfare_idupdate) | any key | Change a paid fare |
 | [`plan_journey`](#plan_journey) | [`POST /api/journey/plan`](api.md#post-apijourneyplan) | any key | Plan a trip |
 | [`rename_account`](#rename_account) | [`POST /api/account/rename`](api.md#post-apiaccountrename) | any key | Rename your account |
 | [`resolve_place`](#resolve_place) | [`POST /api/places/resolve`](api.md#post-apiplacesresolve) | any key | Resolve a place |
@@ -95,6 +111,8 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
+| [`sweep_journey`](#sweep_journey) | [`POST /api/journey/sweep`](api.md#post-apijourneysweep) | any key | Find the best time to go |
+| [`trips_check`](#trips_check) | [`POST /api/trips/{trip_id}/check`](api.md#post-apitripstrip_idcheck) | any key | Check a saved trip now |
 | [`trips_delete`](#trips_delete) | [`POST /api/trips/{trip_id}/delete`](api.md#post-apitripstrip_iddelete) | any key | Delete a saved trip |
 | [`trips_delete_bulk`](#trips_delete_bulk) | [`POST /api/bulk/trips/delete`](api.md#post-apibulktripsdelete) | any key | Delete a saved trip, for many at once |
 | [`trips_get`](#trips_get) | [`GET /api/trips/{trip_id}`](api.md#get-apitripstrip_id) | any key | Get a saved trip |
@@ -102,7 +120,10 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`trips_restore`](#trips_restore) | [`POST /api/trips/{trip_id}/restore`](api.md#post-apitripstrip_idrestore) | any key | Restore a deleted trip |
 | [`trips_restore_bulk`](#trips_restore_bulk) | [`POST /api/bulk/trips/restore`](api.md#post-apibulktripsrestore) | any key | Restore a deleted trip, for many at once |
 | [`trips_save`](#trips_save) | [`POST /api/trips`](api.md#post-apitrips) | any key | Save a trip |
+| [`trips_unwatch`](#trips_unwatch) | [`POST /api/trips/{trip_id}/unwatch`](api.md#post-apitripstrip_idunwatch) | any key | Stop watching a saved trip |
 | [`trips_update`](#trips_update) | [`POST /api/trips/{trip_id}/update`](api.md#post-apitripstrip_idupdate) | any key | Rename a trip or edit its notes |
+| [`trips_watch`](#trips_watch) | [`POST /api/trips/{trip_id}/watch`](api.md#post-apitripstrip_idwatch) | any key | Watch a saved trip |
+| [`watches_list`](#watches_list) | [`GET /api/watches`](api.md#get-apiwatches) | any key | List the trips you watch |
 | [`ways_to_network`](#ways_to_network) | [`POST /api/journey/network`](api.md#post-apijourneynetwork) | any key | Ways onto the network |
 | [`whoami`](#whoami) | [`GET /api/me`](api.md#get-apime) | any key | Who am I |
 
@@ -1391,6 +1412,335 @@ How many bytes your files use, and your quota (files.quota_bytes_per_user, alway
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 
+## observations_add
+
+Keeps a price you saw for a route, so the outlook for that route can use it. currency, when left out, is the usual one where lat and lon are (US dollars without them). At most 50000 observations each (409).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/observations`](api.md#post-apiobservations) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes | 0 to 1000000000 | The price, in the currency. |
+| `carrier` | string | no | at most 100 characters |  |
+| `currency` | string | no |  | ISO 4217 code the amount is in. |
+| `destination` | string | yes | 1 to 200 characters | Where to. |
+| `fare_class` | string | no | at most 100 characters |  |
+| `lat` | number or null | no | -90 to 90 | Where you are, to find the currency when currency is left out. |
+| `lon` | number or null | no | -180 to 180 |  |
+| `mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride, one of the planner's modes (flight, rail, bus, ...). |
+| `notes` | string | no | at most 1000 characters |  |
+| `number` | string | no | at most 100 characters | Flight or train number. |
+| `origin` | string | yes | 1 to 200 characters | Where from: a place name, or an airport or station code. |
+| `travel_date` | string | no |  | The day the trip is for, YYYY-MM-DD; empty when not known. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this belongs to, from trips_list. |
+
+## observations_delete
+
+Move a price you logged to the bin. It can be restored for ten minutes; after that it is gone. What a check recorded cannot be deleted (400). observations_restore brings it back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/observations/{observation_id}/delete`](api.md#post-apiobservationsobservation_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+
+## observations_delete_bulk
+
+Runs observations_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/bulk/observations/delete`](api.md#post-apibulkobservationsdelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## observations_list
+
+Your observations, newest first unless sorted, a page at a time: prices you logged (source seen), and what the checks of watched trips recorded. Filter by kind, source, route, mode, trip_id and q. next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/observations`](api.md#get-apiobservations) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `dir` | string | no | one of `asc`, `desc` | Default asc. |
+| `kind` | any | no |  | Keep this kind: price, duration or delay. |
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `mode` | any | no |  | Keep this kind of ride. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `q` | string | no |  | Keep rows whose route, carrier, number or notes contain this, in any case. |
+| `route` | string | no |  | Keep this route, such as CMH→MDW, in any case. |
+| `sort` | string | no | one of `observed_at`, `travel_date`, `value`, `route`, `mode`, `created_at` | Field to sort the whole list by. Newest observed_at first when left out. |
+| `source` | string | no |  | Keep this source, such as seen for the prices you logged yourself, or watch. |
+| `trip_id` | string | no | at most 64 characters | Keep what was seen for this saved trip. |
+
+## observations_outlook
+
+For one route (and ride, when given): how many observations, the typical (median), low and high (10th and 90th percentile) and latest. Prices (kind=price) also come by days ahead and by weekday of travel, with a hint whether the latest is a good price; durations (kind=duration) by hour of departure and weekday; delays (kind=delay) per train number.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/observations/outlook`](api.md#get-apiobservationsoutlook) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `currency` | string | no |  | For prices, the currency to look at; the commonest when empty. |
+| `kind` | string | no | one of `price`, `duration`, `delay`; default `price` | price (the default), duration or delay. |
+| `mode` | any | no |  | Only this kind of ride; empty for every one. |
+| `route` | string | no |  | Required: the route's key, as the observations show it: CMH→MDW, or place names joined by an arrow. |
+
+## observations_restore
+
+Bring back a price you deleted, while it is still in the bin.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/observations/{observation_id}/restore`](api.md#post-apiobservationsobservation_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+
+## observations_restore_bulk
+
+Runs observations_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/bulk/observations/restore`](api.md#post-apibulkobservationsrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## observations_update
+
+Changes the fields you give of a price you logged yourself; what is left out stays (an empty travel_date, carrier, number, fare_class or notes clears it). What a check recorded cannot be changed (400).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/observations/{observation_id}/update`](api.md#post-apiobservationsobservation_idupdate) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number or null | no | 0 to 1000000000 | The price, in the currency. |
+| `carrier` | string or null | no | at most 100 characters |  |
+| `currency` | string or null | no |  | ISO 4217 code the amount is in. |
+| `destination` | string or null | no | 1 to 200 characters | A place name, or an airport or station code. |
+| `fare_class` | string or null | no | at most 100 characters |  |
+| `mode` | string or null | no | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride. |
+| `notes` | string or null | no | at most 1000 characters |  |
+| `number` | string or null | no | at most 100 characters |  |
+| `observation_id` | string | yes |  | The observation's id, from GET /api/observations (observations_list over MCP). |
+| `origin` | string or null | no | 1 to 200 characters | A place name, or an airport or station code. |
+| `travel_date` | string or null | no |  | The day the trip is for, YYYY-MM-DD; empty when not known. |
+
+## paid_fares_add
+
+Adds a fare you paid. country may be left out when lat and lon say where it was; currency, when left out, is the usual one of the country (US dollars when there is no country). paid_on is today (UTC) when left out. At most 5000 each (409).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/paid-fares`](api.md#post-apipaid-fares) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number | yes | 0 to 1000000000 | What was paid, in the currency. |
+| `cash` | boolean | no |  | Whether it was paid in cash. |
+| `country` | string | no |  | ISO 3166 alpha-2 country code, such as TH; empty when not known. |
+| `currency` | string | no |  | ISO 4217 code the amount is in. |
+| `destination` | string | no | at most 200 characters |  |
+| `lat` | number or null | no | -90 to 90 | Where it was paid, to find the country when country is left out. |
+| `lon` | number or null | no | -180 to 180 |  |
+| `meters` | number or null | no | 0 to 20000000 | How far the ride went, in meters. |
+| `minutes` | number or null | no | at most 1000000 | How long the ride took, in minutes. |
+| `mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride, one of the planner's modes (taxi, rideshare, tuk_tuk, bus, ...). |
+| `notes` | string | no | at most 1000 characters |  |
+| `origin` | string | no | at most 200 characters |  |
+| `paid_on` | string | no |  | The day it was paid, YYYY-MM-DD. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this was part of, from trips_list. |
+
+## paid_fares_delete
+
+Move one of your paid fares to the bin. It can be restored for ten minutes; after that it is gone. paid_fares_restore brings it back.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/paid-fares/{fare_id}/delete`](api.md#post-apipaid-faresfare_iddelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+
+## paid_fares_delete_bulk
+
+Runs paid_fares_delete once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/bulk/paid-fares/delete`](api.md#post-apibulkpaid-faresdelete) |
+| Read only | no |
+| Destructive | yes |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## paid_fares_list
+
+The fares you logged as paid, newest paid_on first unless sorted, a page at a time. Filter by country, mode, and q (matches from, to and notes). next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/paid-fares`](api.md#get-apipaid-fares) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `country` | string | no |  | Keep the fares paid in this country. |
+| `dir` | string | no | one of `asc`, `desc` | Default asc. |
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `mode` | any | no |  | Keep the fares paid for this kind of ride. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
+| `q` | string | no |  | Keep fares whose from, to or notes contain this, in any case. |
+| `sort` | string | no | one of `paid_on`, `amount`, `mode`, `country`, `origin`, `destination`, `created_at` | Field to sort the whole list by. Newest paid_on first when left out. |
+
+## paid_fares_restore
+
+Bring back a paid fare you deleted, while it is still in the bin.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/paid-fares/{fare_id}/restore`](api.md#post-apipaid-faresfare_idrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+
+## paid_fares_restore_bulk
+
+Runs paid_fares_restore once per item: items holds each call's arguments, shared the arguments they have in common (an item's own win). In order; one failing does not stop the rest, and the reply says how each went. At most 100 items.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/bulk/paid-fares/restore`](api.md#post-apibulkpaid-faresrestore) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
+| `items[].fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+| `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## paid_fares_summary
+
+For one country (or every country when empty), per kind of ride and currency: how many fares, the median amount, median per km (fares of 500 m or more) and per minute, the first and last day, a suggested rate in the shape of fares_set (to compare with the defaults), and the history of what was paid, oldest first, at most 200 points.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/paid-fares/summary`](api.md#get-apipaid-faressummary) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `country` | string | no |  | ISO 3166 alpha-2 country code; empty for every country. |
+
+## paid_fares_update
+
+Changes the fields you give of one of your paid fares; what is left out stays (an empty country or trip_id clears it; meters and minutes cannot be cleared, only changed).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/paid-fares/{fare_id}/update`](api.md#post-apipaid-faresfare_idupdate) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `amount` | number or null | no | 0 to 1000000000 | What was paid, in the currency. |
+| `cash` | boolean or null | no |  |  |
+| `country` | string or null | no |  | ISO 3166 alpha-2 country code, such as TH; empty when not known. |
+| `currency` | string or null | no |  | ISO 4217 code the amount is in. |
+| `destination` | string or null | no | at most 200 characters |  |
+| `fare_id` | string | yes |  | The paid fare's id, from GET /api/paid-fares (paid_fares_list over MCP). |
+| `meters` | number or null | no | 0 to 20000000 | How far the ride went, in meters. |
+| `minutes` | number or null | no | at most 1000000 | How long the ride took, in minutes. |
+| `mode` | string or null | no | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` | The kind of ride. |
+| `notes` | string or null | no | at most 1000 characters |  |
+| `origin` | string or null | no | at most 200 characters |  |
+| `paid_on` | string or null | no |  | The day it was paid, YYYY-MM-DD. |
+| `trip_id` | string or null | no | at most 64 characters | The saved trip this was part of, from trips_list. |
+
 ## plan_journey
 
 Plans a trip through its points with every source at once: transit timetables (Transitous, and HERE or Google with a key), the whole way by road (taxi, rideshare, tuk-tuk, rental car...), and estimated flights, with a ride to the nearest major stops when a point is off the network. Legs in fixed are planned around as given. Times are UTC; costs are in the currency where each leg is paid, and estimate is true where nobody quoted a price. Each gap's itineraries are best first by sort; trip joins the best of every gap. A leg's options are other rides for the same stretch, already priced.
@@ -1511,7 +1861,7 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 
 ## routing_engine_test
 
-Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered. Not cached, so it spends one request.
+Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key your plans would use, and says whether it answered; a flight, train or price data source gets its cheapest call instead. Not cached, so it spends one request.
 
 |  |  |
 |---|---|
@@ -1523,7 +1873,7 @@ Asks the engine for a short drive in Ohio (Columbus to Delaware) with the key yo
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
-| `engine` | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google. |
+| `engine` | string | yes |  | The engine: valhalla, osrm, ors, graphhopper, tomtom, here, mapbox, google, aerodatabox, aviationstack, travelpayouts, serpapi, parsebot. |
 
 ## routing_engines
 
@@ -1632,6 +1982,60 @@ Replace your whole list of color themes (1 to 40) and pick the one you use. them
 | `themes[].overrides` | map of string | no |  | Worked-out colors replaced by name: text, accent, accentFg, accentText, second, secondFg, secondText, link, navLink, background, surface, nested, chrome, bar (the bar across the top), barText, info, infoBorder, border, rowOdd and rowEven (alternating table rows), and for each button variant V (Secondary, Success, Danger, Warning, Info, Light, Dark) btnV, btnVFg and btnVText. Leaving one out puts the readable color back. |
 | `themes[].second` | string | yes |  | Says where you are: active nav item, headings, info. |
 | `themes[].surface` | string | no |  | Cards. Left out: the mode's own. |
+
+## sweep_journey
+
+Plans the same trip from every step between when and until (every every_minutes, at most 24 times, within 31 days) and answers, for each time, the best trip by sort and the best of each kind (transit, the whole way by road, a flight), without map lines. Transit timetables are what change with the time; road times have no traffic and flights are estimates. Plan the time you pick with plan_journey.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/journey/sweep`](api.md#post-apijourneysweep) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `arrive_by` | boolean | no |  |  |
+| `count` | integer | no | 1 to 12; default `6` |  |
+| `every_minutes` | integer | no | 15 to 10080; default `60` |  |
+| `fixed` | array of object | no |  |  |
+| `fixed[].amount` | number or null | no | at least 0 |  |
+| `fixed[].cash` | boolean | no |  |  |
+| `fixed[].currency` | string | no | at most 3 characters |  |
+| `fixed[].gap` | integer | yes | 0 to 10 |  |
+| `fixed[].minutes` | number or null | no | at most 20160 |  |
+| `fixed[].mode` | string | yes | one of `walk`, `bike`, `scooter`, `rental_bike`, `car`, `rental_car`, `taxi`, `rideshare`, `tuk_tuk`, `moto_taxi`, `shared_taxi`, `hitch`, `bus`, `coach`, `rail`, `high_speed_rail`, `long_distance_rail`, `night_rail`, `subway`, `tram`, `cable`, `on_demand`, `ferry`, `boat`, `cruise`, `flight`, `other` |  |
+| `fixed[].notes` | string | no | at most 500 characters |  |
+| `hail` | array of string | no |  | Rides to offer for road legs, preferred first; empty for what is usual there. |
+| `main` | string | no | one of ``, `train`, `bus`, `ferry` | The long ride you want: its nearest stations at each end are found, and the way to and from them planned with every other mode (local bus, ride, walk). Empty for no preference. |
+| `max_access_minutes` | integer | no | 5 to 240; default `60` |  |
+| `max_walk_minutes` | integer | no | 1 to 90; default `20` |  |
+| `modes` | array of string | no |  | Modes you are willing to use; empty for all. |
+| `points` | array of object | yes |  |  |
+| `points[].lat` | number | yes | -90 to 90 |  |
+| `points[].lon` | number | yes | -180 to 180 |  |
+| `points[].name` | string | no | at most 200 characters |  |
+| `sort` | string | no | one of `fastest`, `cheapest`, `transfers`, `informal`; default `fastest` |  |
+| `until` | string | no | at most 40 characters | ISO 8601 time of the last departure (or arrival) to try. |
+| `when` | string | no | at most 40 characters | ISO 8601 time; empty for now. |
+
+## trips_check
+
+Runs one check of one of your saved trips now, which can take half a minute, and answers what it recorded. Works for a trip that is not watched; for one that is, it also sets the watch's last run and next run.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/trips/{trip_id}/check`](api.md#post-apitripstrip_idcheck) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `trip_id` | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
 
 ## trips_delete
 
@@ -1797,10 +2201,17 @@ Keeps a planned trip under a name: pass the ask you planned with and the itinera
 | `itinerary.legs[].links` | array of object | no |  |  |
 | `itinerary.legs[].links[].label` | string | yes |  |  |
 | `itinerary.legs[].links[].url` | string | yes |  |  |
+| `itinerary.legs[].live` | object or null | no |  |  |
+| `itinerary.legs[].live.delay_minutes` | number or null | no |  |  |
+| `itinerary.legs[].live.note` | string | no |  |  |
+| `itinerary.legs[].live.source` | string | no |  |  |
+| `itinerary.legs[].live.state` | string | yes | one of `on_time`, `late`, `early`, `cancelled`, `scheduled` |  |
+| `itinerary.legs[].live.updated` | string | no |  |  |
 | `itinerary.legs[].locked` | boolean | no |  |  |
 | `itinerary.legs[].meters` | number | no |  |  |
 | `itinerary.legs[].mode` | string | yes |  |  |
 | `itinerary.legs[].notes` | string | no |  |  |
+| `itinerary.legs[].number` | string | no |  |  |
 | `itinerary.legs[].operator` | string | no |  |  |
 | `itinerary.legs[].options` | array of object | no |  |  |
 | `itinerary.legs[].options[].cost` | object or null | no |  |  |
@@ -1835,6 +2246,22 @@ Keeps a planned trip under a name: pass the ask you planned with and the itinera
 | `name` | string | yes | at most 120 characters | 1-120 characters. |
 | `notes` | string | no | at most 2000 characters |  |
 
+## trips_unwatch
+
+Switches the watch of one of your saved trips off. What it recorded is kept.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/trips/{trip_id}/unwatch`](api.md#post-apitripstrip_idunwatch) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `trip_id` | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
 ## trips_update
 
 Gives one of your trips a new name and/or new notes; what is left out stays. expect, when given, is the name you think it has now; a rename made meanwhile is refused with the current name.
@@ -1853,6 +2280,40 @@ Gives one of your trips a new name and/or new notes; what is left out stays. exp
 | `name` | string or null | no | at most 120 characters | A new name, 1-120 characters. |
 | `notes` | string or null | no | at most 2000 characters | New notes (empty clears them). |
 | `trip_id` | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
+## trips_watch
+
+Has one of your saved trips checked every so often: its time and cost are planned again, and the fares of its flights and Amtrak trains and the delay of its train are looked up where a key allows, each time kept as observations. It is first checked within 30 minutes. At most 50 watched trips each (409).
+
+|  |  |
+|---|---|
+| Route | [`POST /api/trips/{trip_id}/watch`](api.md#post-apitripstrip_idwatch) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `every_hours` | integer or null | no | 6 to 720 | Hours between checks, 6 or more. 24 when left out, or the watch's own when it has one. |
+| `trip_id` | string | yes |  | The trip's id, from GET /api/trips (trips_list over MCP). |
+
+## watches_list
+
+Your watches, the soonest due first: the saved trip, whether it is on, how often it is checked, when it last ran and what went wrong, and when it runs next. next is the offset of the following page, or null on the last one.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/watches`](api.md#get-apiwatches) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `limit` | integer | no | 1 to 1000; default `200` | Rows to return. Default 200. |
+| `offset` | integer | no | at least 0 | Rows to skip: the next value of the previous page. |
 
 ## ways_to_network
 

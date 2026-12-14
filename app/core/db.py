@@ -66,6 +66,12 @@ BUCKET_META = "meta"
 BUCKET_TRIPS = "trips"
 # Fare tables people (and admins, for everyone) have replaced. See app/models/fares.py.
 BUCKET_FARE_OVERRIDES = "fare_overrides"
+# The fares a person actually paid. See app/models/paid_fares.py.
+BUCKET_PAID_FARES = "paid_fares"
+# What was seen of a price, duration or delay, at a time. See app/models/observations.py.
+BUCKET_OBSERVATIONS = "observations"
+# The saved trips a person has asked to be checked on a schedule. See app/models/watches.py.
+BUCKET_WATCHES = "watches"
 
 BUCKETS = (
     BUCKET_USERS ,
@@ -86,6 +92,9 @@ BUCKETS = (
     BUCKET_META ,
     BUCKET_TRIPS ,
     BUCKET_FARE_OVERRIDES ,
+    BUCKET_PAID_FARES ,
+    BUCKET_OBSERVATIONS ,
+    BUCKET_WATCHES ,
 )
 
 # How long a writer waits for another writer before giving up. Without it a

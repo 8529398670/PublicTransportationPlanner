@@ -1,0 +1,2 @@
+{"trains":[{"train_number":"2150","route":"Acela","departure_time":"2026-12-20T06:00:00-05:00","fares":[{"name":"Coach","price":{"amount":120.0,"currency":"USD"}},{"name":"Business","price":210}]},
+{"train_number":"66","route":"Northeast Regional","price":"$89.00"}]}

@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.journey.geo import SourceError , decode_polyline , get_json , thin
-from app.journey.model import Itinerary , Leg , Place
+from app.journey.geo import SourceError , decode_polyline , get_json , now_iso , parse_time , thin
+from app.journey.model import Itinerary , Leg , Link , Live , Place , live_state
 
 ID = "transitous"
 NAME = "Transitous"
@@ -54,6 +54,16 @@ def _leg( raw: dict[ str , Any ] , origin: Place , destination: Place ) -> Leg:
     geometry = raw.get( "legGeometry" ) or {}
     coords = thin( decode_polyline( geometry.get( "points" , "" ) , int( geometry.get( "precision" , 7 ) ) ) ) if geometry.get( "points" ) else []
     line = raw.get( "routeShortName" ) or raw.get( "displayName" ) or ""
+    live = None
+    timed = mode not in ( "walk" , "bike" , "car" , "scooter" , "rental_bike" )
+    if timed and ( raw.get( "realTime" ) or raw.get( "cancelled" ) ):
+        delay = None
+        if raw.get( "realTime" ) and raw.get( "startTime" ) and raw.get( "scheduledStartTime" ):
+            delay = round( ( parse_time( raw[ "startTime" ] ) - parse_time( raw[ "scheduledStartTime" ] ) ).total_seconds() / 60 , 1 )
+        live = Live( state=live_state( delay , bool( raw.get( "cancelled" ) ) ) , delay_minutes=delay , source=ID , updated=now_iso() )
+    links = []
+    if timed and raw.get( "agencyFareUrl" ):
+        links.append( Link( label=f"Fares: {raw.get( 'agencyName' ) or 'operator'}" , url=raw[ "agencyFareUrl" ] ) )
     return Leg(
         mode=mode ,
         origin=_place( raw.get( "from" , {} ) , origin ) ,
@@ -67,7 +77,9 @@ def _leg( raw: dict[ str , Any ] , origin: Place , destination: Place ) -> Leg:
         headsign=raw.get( "headsign" ) or "" ,
         source=ID ,
         coords=coords ,
-        scheduled=bool( raw.get( "scheduled" ) ) and mode not in ( "walk" , "bike" , "car" , "scooter" , "rental_bike" ) ,
+        scheduled=bool( raw.get( "scheduled" ) ) and timed ,
+        number=str( raw.get( "tripShortName" ) or "" ) if timed else "" ,
+        live=live , links=links ,
     )
 
 

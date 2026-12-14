@@ -507,7 +507,8 @@ const Plan = {
   },
 
   legLabel( leg ) {
-    return I18n.get( "modes." + leg.mode ) + ( leg.line ? " " + leg.line : "" );
+    const number = leg.number && leg.number !== leg.line ? " " + leg.number : "";
+    return I18n.get( "modes." + leg.mode ) + ( leg.line ? " " + leg.line : "" ) + number;
   },
 
   // --- one itinerary ----------------------------------------------------------------
@@ -568,6 +569,7 @@ const Plan = {
         + ( leg.meters ? " · " + ( leg.meters / 1000 ).toFixed( leg.meters < 10000 ? 1 : 0 ) + " " + I18n.get( "units.km" ) : "" )
         + ( leg.cost ? " · " + ( leg.cost.estimate ? "~" : "" ) + this.money( leg.cost.amount , leg.cost.currency ) + ( leg.cost.cash ? " " + I18n.get( "plan.cash_short" ) : "" ) : "" ) } ),
     ];
+    if ( leg.live ) lines.push( this.liveLine( leg.live ) );
     if ( leg.headsign ) lines.push( Dom.el( "div" , { class: "small text-body-secondary" , text: I18n.get( "plan.towards" ) + " " + leg.headsign } ) );
     if ( leg.notes ) lines.push( Dom.el( "div" , { class: "small" , text: leg.notes } ) );
     if ( leg.options.length ) {
@@ -598,8 +600,61 @@ const Plan = {
       children: [ Dom.el( "i" , { class: "bi bi-arrow-repeat me-1" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: I18n.get( "plan.replan_here" ) } ) ],
       on: { click: () => this.replanFrom( g , leg ) },
     } ) );
+    if ( typeof PriceHistory !== "undefined" && [ "transit" , "flight" , "water" ].includes( leg.family ) ) {
+      actions.push( Dom.el( "button" , {
+        class: "btn btn-sm btn-outline-secondary",
+        attrs: { type: "button" },
+        children: [ Dom.el( "i" , { class: "bi bi-tag me-1" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: I18n.get( "plan.log_seen" ) } ) ],
+        on: { click: () => PriceHistory.logSeen( {
+          mode: leg.mode, origin: leg.origin.name, destination: leg.destination.name, lat: leg.origin.lat, lon: leg.origin.lon,
+          travel_date: ( leg.start || "" ).slice( 0 , 10 ), carrier: leg.operator || "", number: leg.number || leg.line || "",
+          currency: leg.cost ? leg.cost.currency : "",
+        } ) },
+      } ) );
+    }
+    if ( typeof PaidFares !== "undefined" && leg.family !== "walk" ) {
+      actions.push( Dom.el( "button" , {
+        class: "btn btn-sm btn-outline-secondary",
+        attrs: { type: "button" },
+        children: [ Dom.el( "i" , { class: "bi bi-cash-coin me-1" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: I18n.get( "plan.log_paid" ) } ) ],
+        on: { click: () => this.logPaid( leg ) },
+      } ) );
+    }
     lines.push( Dom.el( "div" , { class: "d-flex flex-wrap gap-1 mt-2" , children: actions } ) );
     return Dom.el( "li" , { class: "list-group-item px-0" , children: lines } );
+  },
+
+  // "Live: 12 min late (Amtraker)", colored by how it is going.
+  liveLine( live ) {
+    const tone = { on_time: "success" , early: "info" , late: "warning" , cancelled: "danger" , scheduled: "secondary" }[ live.state ] || "secondary";
+    let text = I18n.get( "plan.live_" + live.state );
+    if ( live.delay_minutes != null && ( live.state === "late" || live.state === "early" ) ) {
+      text = text.replace( "{minutes}" , String( Math.round( Math.abs( live.delay_minutes ) ) ) );
+    }
+    const source = I18n.get( "sources." + live.source ) || live.source;
+    const parts = [ Dom.badge( text , tone ) ];
+    parts.push( Dom.el( "span" , { class: "small text-body-secondary" , text: ( live.note ? live.note + " · " : "" ) + I18n.get( "plan.live_from" ) + " " + source } ) );
+    return Dom.el( "div" , { class: "d-flex flex-wrap align-items-center gap-2" , children: parts } );
+  },
+
+  // Opens the fare log (paid.js) filled in from this leg: its ride, ends,
+  // length and the fare the planner guessed, to be corrected to what was paid.
+  logPaid( leg ) {
+    const prefill = {
+      mode: leg.mode,
+      origin: leg.origin.name,
+      destination: leg.destination.name,
+      lat: leg.origin.lat,
+      lon: leg.origin.lon,
+      cash: !!( leg.cost && leg.cost.cash ),
+    };
+    if ( leg.meters ) prefill.meters = Math.round( leg.meters );
+    if ( leg.seconds ) prefill.minutes = Math.max( 1 , Math.round( leg.seconds / 60 ) );
+    if ( leg.cost ) {
+      prefill.amount = leg.cost.amount;
+      prefill.currency = leg.cost.currency;
+    }
+    PaidFares.log( prefill );
   },
 
   // A road leg's other ride, swapped in: its mode, time, fare and links.
