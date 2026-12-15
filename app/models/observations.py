@@ -23,7 +23,7 @@ from app.models import users
 from app.models.user_data import register_user_data_records
 
 KINDS = ( "price" , "duration" , "delay" )
-SOURCES = ( "seen" , "watch" , "travelpayouts" , "serpapi" , "parsebot" , "amtraker" , "transitous" , "plan" )
+SOURCES = ( "seen" , "watch" , "travelpayouts" , "serpapi" , "parsebot" , "coaches" , "amtraker" , "transitous" , "plan" )
 SEEN = "seen"
 
 PLACE_MAX = 200

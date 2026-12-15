@@ -75,6 +75,9 @@ class RoutesTestCase( unittest.TestCase ):
         # A second instance needs the owner's two-factor (spec INST-23); a test
         # that makes one asks for that itself.
         self.set_config( instances=replace( self.holder.get().instances , owner_two_factor_required=False ) )
+        # On by default and needs no key, so it would ask the real shop.
+        file = self.holder.get().file
+        self.set_config( file=replace( file , journey=replace( file.journey , coach_fares=False ) ) )
         cfg = self.holder.get()
         self.holder._boot = cfg
         self.cfg = cfg

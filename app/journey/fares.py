@@ -176,6 +176,13 @@ def in_usd( costs: dict[ str , float ] ) -> float:
     return sum( amount * USD_PER.get( currency , 1.0 ) for currency , amount in costs.items() )
 
 
+TICKET_USD = _r( 1 , 0.10 )    # a bus, train or ferry ticket nobody quoted, only to rank by
+
+
+def ticket_guess( meters: float ) -> float:
+    return TICKET_USD.base + TICKET_USD.per_km * meters / 1000
+
+
 FLIGHT_USD = _r( 60 , 0.11 )   # a one-way economy guess: base plus per km
 FLIGHT_USD_LONG = _r( 250 , 0.06 )
 

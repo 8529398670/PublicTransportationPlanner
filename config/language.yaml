@@ -1599,6 +1599,7 @@ sources:
   serpapi: "Google Flights (SerpApi)"
   parsebot: "Parsebot"
   amtraker: "Amtraker"
+  coaches: "Greyhound / FlixBus"
   aerodatabox: "AeroDataBox"
   aviationstack: "Aviationstack"
   plan: "Planner"

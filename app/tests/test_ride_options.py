@@ -41,6 +41,7 @@ class RideOptions( unittest.TestCase ):
             ( transitous , "stops_near" , lambda *_: [ { "modes": self.stops } ] ) ,
             ( booking , "city_at" , lambda _url , place: CITIES.get( round( place.lat , 2 ) , booking.City() ) ) ,
             ( booking , "_flix_city" , lambda name , _lat , _lon: "id-" + name ) ,
+            ( booking , "_megabus_list" , lambda _origin="": () ) ,
         ):
             patcher = mock.patch.object( target , name , value )
             patcher.start()
@@ -113,6 +114,69 @@ class RideOptions( unittest.TestCase ):
         site = Link( "Peter Pan" , "https://peterpanbus.com/" )
         self.found[ "bus" ] = [ ride( "Peter Pan" , "9" , "2026-12-17T14:00:00Z" , "2026-12-17T16:30:00Z" , links=[ site ] ) ]
         self.assertEqual( self.ask( operator="Peter Pan" ).book , [ site ] )
+
+
+class CoachShops( unittest.TestCase ):
+    """The coach companies' links, from answers shaped like theirs."""
+
+    HUBER = Place( "Huber Heights" , 39.84 , -84.12 )
+    MANHATTAN = Place( "Port Authority" , 40.757 , -73.991 )
+    FLIX = [ ( "Dayton, OH" , 39.759 , -84.192 , "dayton" ) , ( "Springfield, OH" , 39.924 , -83.809 , "springfield" ) ,
+             ( "West New York, NJ" , 40.788 , -74.014 , "wny" ) , ( "New York, NY" , 40.713 , -74.006 , "nyc" ) ]
+    MEGABUS = [ ( "XXX Dayton, OH" , 39.8 , -84.1 , 9 ) , ( "Dayton, OH" , 39.759 , -84.192 , 5 ) , ( "New York, NY" , 40.744 , -73.995 , 123 ) ]
+
+    def setUp( self ) -> None:
+        for cached in ( booking._flix_city , booking._flix_list , booking._megabus_list ):
+            cached.cache_clear()
+            self.addCleanup( cached.cache_clear )
+        self.megabus_to = self.MEGABUS
+        patcher = mock.patch.object( booking , "get_json" , self.answer )
+        patcher.start()
+        self.addCleanup( patcher.stop )
+
+    def answer( self , url: str , params=None , **_how ):
+        if url == booking.FLIX_CITIES:
+            return [ { "name": n , "id": i , "location": { "lat": a , "lon": o } } for n , a , o , i in self.FLIX if params[ "q" ] in n ]
+        if url == booking.FLIX_LIST:
+            return { "result": [ { "name": n , "uuid": i , "location": { "lat": a , "lon": o } } for n , a , o , i in self.FLIX ] }
+        rows = self.megabus_to if "destination" in url else self.MEGABUS
+        return { "cities": [ { "name": n , "id": i , "latitude": a , "longitude": o } for n , a , o , i in rows ] }
+
+    def booker( self , origin: Place , destination: Place ) -> booking.Booker:
+        cities = { self.HUBER.name: ( "Huber Heights" , "Ohio" ) , self.MANHATTAN.name: ( "New York" , "New York" ) , "Dayton": ( "Dayton" , "Ohio" ) }
+        made = booking.Booker( "" , origin , destination )
+        made.start , made.end = ( booking.City( *cities[ p.name ] , "US" , "America/New_York" ) for p in ( origin , destination ) )
+        return made
+
+    def test_a_suburb_goes_to_the_nearest_city_and_a_city_to_its_own_name( self ) -> None:
+        link = self.booker( self.HUBER , self.MANHATTAN ).operator( "Greyhound-us" , WHEN , [] )[ 0 ]
+        self.assertEqual( link.url , "https://shop.greyhound.com/search?departureCity=dayton&arrivalCity=nyc&rideDate=17.12.2026&adult=1" )
+
+    def test_coaches_are_offered_without_a_timetabled_one( self ) -> None:
+        links = self.booker( self.HUBER , self.MANHATTAN ).compare( WHEN )
+        self.assertEqual( [ link.label for link in links[ :3 ] ] , [ "Greyhound" , "Megabus" , "Wanderu" ] )
+        self.assertIn( "originId=5&" , links[ 1 ].url )
+        self.assertIn( "destinationId=123&" , links[ 1 ].url )
+        self.assertIn( "departureDate=2026-12-17&" , links[ 1 ].url )
+
+    def test_what_is_booked_already_is_not_offered_twice( self ) -> None:
+        booker = self.booker( self.HUBER , self.MANHATTAN )
+        links = booker.compare( WHEN , booked=booker.operator( "FlixBus-us" , WHEN , [] ) )
+        self.assertNotIn( "Greyhound" , [ link.label for link in links ] )
+
+    def test_no_coaches_within_a_city( self ) -> None:
+        links = self.booker( self.HUBER , Place( "Dayton" , 39.759 , -84.19 ) ).compare( WHEN )
+        self.assertEqual( links[ 0 ].label , "Wanderu" )
+
+    def test_megabus_only_where_it_goes( self ) -> None:
+        self.megabus_to = []
+        booker = self.booker( self.HUBER , self.MANHATTAN )
+        self.assertNotIn( "Megabus" , [ link.label for link in booker.compare( WHEN ) ] )
+        self.assertEqual( booker.operator( "Megabus" , WHEN , [] )[ 0 ].url , "https://us.megabus.com/" )
+
+    def test_ourbus_is_filled_in_by_name( self ) -> None:
+        link = self.booker( self.HUBER , self.MANHATTAN ).operator( "OurBus" , WHEN , [] )[ 0 ]
+        self.assertEqual( link.url , "https://www.ourbus.com/routes?origin=Huber+Heights%2C+OH&destination=New+York%2C+NY&departure_date=12%2F17%2F2026&adult=1" )
 
 
 class ShopFallback( unittest.TestCase ):

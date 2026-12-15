@@ -26,8 +26,8 @@ from dataclasses import dataclass , field
 from datetime import timedelta
 from typing import Any , Callable
 
-from app.journey import flights , road , transitous
-from app.journey.fares import in_usd
+from app.journey import coaches , flights , road , transitous
+from app.journey.fares import in_usd , ticket_guess
 from app.journey.geo import SourceError , haversine_m , iso , now_iso , parse_time
 from app.journey.model import FLIGHT , HAIL , MODES , TRANSIT , WALK , WATER , Cost , Itinerary , Leg , Link , Live , Place , family , live_state
 
@@ -82,6 +82,7 @@ class Sources:
     others: dict[ str , TransitSource ] = field( default_factory=dict )
     road: road.RoadContext = field( default_factory=road.RoadContext )
     flights: bool = True
+    coach_fares: bool = False   # ask Greyhound and FlixBus what their rides cost
     timeout: float = 25.0
     data_keys: dict[ str , str ] = field( default_factory=dict )   # app/live sources: aerodatabox, travelpayouts...
 
@@ -517,6 +518,8 @@ def plan_gap( ask: Ask , sources: Sources , origin: Place , destination: Place ,
     for itinerary in found:
         retime( itinerary , when , ask.arrive_by )
     found = [ it for it in found if not _pointless( it ) ]
+    if trunk and sources.coach_fares:   # before ranking: the cheapest way depends on them
+        problems.extend( Problem( "coach fares" , text ) for text in coaches.price( sources.transitous_url , found ) )
     if trunk and ask.main in MAIN_MODES:
         # The person asked for this kind of ride: those ways come first, with
         # their own places in the list, then the rest for comparison.
@@ -583,9 +586,15 @@ def rank( found: list[ Itinerary ] , sort: str , count: int , arrive_by: bool = 
             return -parse_time( it.legs[ 0 ].start ).timestamp() if it.legs and it.legs[ 0 ].start else 0.0
         return parse_time( it.legs[ -1 ].end ).timestamp() if it.legs and it.legs[ -1 ].end else it.seconds
 
+    def price( it: Itinerary ) -> float:
+        # A ticket with no known fare is not a free one.
+        unknown = sum( ticket_guess( haversine_m( leg.origin.point() , leg.destination.point() ) ) for leg in it.legs
+                       if leg.cost is None and leg.family in ( TRANSIT , WATER ) )
+        return in_usd( it.costs() ) + unknown
+
     keys = {
         "fastest": lambda it: ( arrival( it ) , it.seconds ) ,
-        "cheapest": lambda it: ( in_usd( it.costs() ) , arrival( it ) ) ,
+        "cheapest": lambda it: ( price( it ) , arrival( it ) ) ,
         "transfers": lambda it: ( it.transfers , arrival( it ) ) ,
         "informal": lambda it: ( it.uncertain_seconds + it.seconds_in( HAIL ) , arrival( it ) ) ,
     }

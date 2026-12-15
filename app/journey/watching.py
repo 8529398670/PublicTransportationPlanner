@@ -14,9 +14,10 @@ from dataclasses import dataclass , field
 from datetime import datetime , timedelta , timezone
 from typing import Any
 
-from app.journey import compose , flights
-from app.journey.geo import iso , parse_time
-from app.journey.model import MODES , WALK , Itinerary , Leg
+from app.journey import coaches , compose , flights
+from app.journey.booking import LONG_M , Booker
+from app.journey.geo import SourceError , haversine_m , iso , parse_time
+from app.journey.model import MODES , WALK , Itinerary , Leg , Place
 from app.models import observations as models
 from app.models.observations import Observation
 from app.models.trips import Trip
@@ -168,7 +169,35 @@ def check_trip(
                      cached=quote.cached , link=quote.link )
         elif _is_amtrak( leg ):
             _amtrak( leg , day , now , keys , amtraker , prices , add , result , seen )
+    if sources.coach_fares:
+        tickets = [ ( run[ 0 ].origin , run[ -1 ].destination , run[ 0 ].start ) for itinerary in chosen + ( [ planned.trip ] if planned.trip else [] )
+                    for run in coaches.runs( itinerary ) ]
+        if "coach" in ask.modes:   # the trip's own ends, whichever station the planner picks this time
+            tickets = [ ( gap.origin , gap.destination , result.when ) for gap in planned.gaps if not gap.fixed ] + tickets
+        _coaches( sources.transitous_url , tickets , add , result , seen )
     return result
+
+
+def _coaches( url: str , tickets: list[ tuple[ Place , Place , str ] ] , add: Any , result: CheckResult , seen: set[ tuple ] ) -> None:
+    """The day's lowest Greyhound or FlixBus fare between the cities of each
+    ticket (from, to, when); what the planned departure costs is in the trip's own."""
+    for origin , destination , start in tickets:
+        if haversine_m( origin.point() , destination.point() ) < LONG_M:
+            continue
+        booker = Booker( url , origin , destination )
+        key = ( "coach" , booker.start.name , booker.end.name , booker.day( start ) )
+        if key in seen:
+            continue
+        seen.add( key )
+        try:
+            low = booker.cheapest( start )
+        except SourceError as error:
+            result.errors.append( f"coach fares {key[ 1 ]}-{key[ 2 ]}: {error}" )
+            continue
+        if low:
+            add( "price" , "coach" , key[ 1 ] , key[ 2 ] , low.amount , currency=low.currency , travel_date=low.depart[ :10 ] , carrier=booker.flix_name ,
+                 source="coaches" , link=booker.operator( booker.flix_name , start , [] )[ 0 ].url ,
+                 notes=f"{result.note}; lowest fare that day, leaving at {low.depart[ 11:16 ]} local time" )
 
 
 def _amtrak( leg: Leg , day: str , now: datetime , keys: dict[ str , str ] , amtraker: Any , prices: Any , add: Any , result: CheckResult , seen: set[ tuple ] ) -> None:

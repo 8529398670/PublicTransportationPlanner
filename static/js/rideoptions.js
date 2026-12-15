@@ -216,10 +216,12 @@ const RideOptions = {
     if ( !road ) facts.push( Plan.clock( it.start ) + " → " + Plan.clock( it.end , it.start ) );
     facts.push( Plan.duration( it.seconds ) );
     if ( !road ) facts.push( it.transfers === 0 ? I18n.get( "ride_options.direct" ) : it.transfers === 1 ? I18n.get( "plan.one_transfer" ) : it.transfers + " " + I18n.get( "plan.transfers" ) );
-    // A bus or train's own fare is rarely known: what is, is the ride to it.
+    // A train's or another bus company's own fare is rarely known: what is, is the ride to it.
     if ( Object.keys( it.costs ).length ) {
-      const cost = "~" + Plan.costs( it.costs );
-      facts.push( Plan.unpriced( it ) ? I18n.get( "ride_options.station_rides" ).replace( "{cost}" , () => cost ) : cost );
+      const exact = it.legs.every( ( x ) => !x.cost || !x.cost.estimate );
+      const cost = ( exact ? "" : "~" ) + Plan.costs( it.costs );
+      const ticket = it.legs.some( ( x ) => x.scheduled && x.cost );
+      facts.push( !Plan.unpriced( it ) ? cost : ticket ? cost + " " + I18n.get( "plan.plus_tickets" ) : I18n.get( "ride_options.station_rides" ).replace( "{cost}" , () => cost ) );
     }
     const name = road ? I18n.get( "modes." + leg.mode ) : leg.line || leg.number || I18n.get( "modes." + leg.mode );
     const first = it.legs.find( ( x ) => x.scheduled ) || it.legs[ 0 ];
@@ -228,6 +230,9 @@ const RideOptions = {
       Dom.el( "div" , { class: "small" , children: [ Dom.el( "span" , { class: "fw-semibold me-2" , text: name } ) , Dom.el( "span" , { text: facts.join( " · " ) } ) ] } ),
     ];
     if ( !road ) text.push( Dom.el( "div" , { class: "small text-body-secondary" , text: first.origin.name + " → " + last.destination.name } ) );
+    // What its fare is, or that it is sold out.
+    const fare = it.legs.filter( ( x ) => x.scheduled && x.notes ).map( ( x ) => x.notes ).join( " " );
+    if ( fare && !road && ride.kind !== "flight" ) text.push( Dom.el( "div" , { class: "small text-body-secondary" , text: fare } ) );
     const clash = road ? "" : this.clash( view , it );
     if ( clash ) text.push( Dom.el( "div" , { class: "small text-warning-emphasis" , text: I18n.get( "ride_options." + clash ) } ) );
     const links = ride.book.filter( ( link ) => !link.url.includes( "openstreetmap.org" ) );

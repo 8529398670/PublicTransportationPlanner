@@ -75,7 +75,7 @@ def sources_from( cfg , access: roads.Access , overrides: dict ) -> Sources:
     return Sources(
         transitous_url=transitous_url , others=others ,
         road=RoadContext( drive=drive , country=country , overrides=overrides ) ,
-        flights=bool( cfg.flights ) , timeout=timeout , data_keys=_data_keys( access ) ,
+        flights=bool( cfg.flights ) , coach_fares=bool( cfg.coach_fares ) , timeout=timeout , data_keys=_data_keys( access ) ,
     )
 
 

@@ -20,7 +20,7 @@ Then open **Plan a trip** (the first screen).
 - **Willing to use:** tick the modes you will take. Rides (taxi, rideshare, tuk-tuk...) default to what is usual where you are.
 - **Every way from A to B:** above the results, every departure of every operator for the whole stretch, with its times and where to book it. **Use this** adds one to the ways to go.
 - **Results:** each way to go is a card with a timeline of its legs. Open one to see every leg, its times, its fare (estimated where nobody quotes one), links to book or hail it, and:
-  - **Book this ride:** the operator's own site (Greyhound and FlixBus open with the cities and date filled in), and **Compare all sellers:** Wanderu (U.S.), Rome2Rio and Google Maps.
+  - **Book this ride:** the operator's own site (Greyhound, FlixBus, Megabus and OurBus open with the cities and date filled in; from a suburb Greyhound does not serve, with its nearest city), and **Compare all sellers:** Wanderu (U.S.), Rome2Rio and Google Maps, plus Greyhound or FlixBus, and Megabus, on any stretch over 60 km between cities they serve, even when no timetable shows their buses.
   - **All ways to ride this leg:** every bus, train, ferry and flight that covers it, by operator, with its times and booking link, and the ride by road. **Use this** puts one in the trip. It covers the next 24 hours from 6 hours before the planned time (4 hours for legs under 60 km). Flights here are estimates.
   - **Or:** other rides for the same stretch, already priced; one press swaps them in.
   - **Keep this leg:** fixes it and plans the rest of the trip round it.
@@ -40,7 +40,7 @@ The **Best time to go** card plans the same trip from many start times (every 30
 ## Saved trips, watching and history
 
 - **Saved trips:** keep a planned trip under a name and open it again later.
-- **Watch** a saved trip: it is planned again every day (or as often as you choose, at least every 6 hours) and each check records the best time and cost of each kind of trip, flight and Amtrak fares when those sources have keys, and Amtrak delays. **History** shows it all as charts; **Check now** runs one at once.
+- **Watch** a saved trip: it is planned again every day (or as often as you choose, at least every 6 hours) and each check records the best time and cost of each kind of trip, Greyhound and FlixBus fares, flight and Amtrak fares when those sources have keys, and Amtrak delays. **History** shows it all as charts; **Check now** runs one at once.
 - **Prices & history:** log a price you saw (any ride: Amtrak, a bus, a flight; there is a **Log a price I saw** button on every timetabled leg) and see a route's **outlook**: typical price, low and high, the price by weeks before departure and by weekday, and a hint (**good price**, **high**, **wait**, or **not enough data** until a group has 8 prices).
 - **What I paid:** log fares you really paid (a **Log what I paid** button is on every ride). They build a history per country and ride, and suggest a rate for the Fares & rides screen.
 - **Fares & rides:** the rates taxis, tuk-tuks and other rides are estimated from, by country; replace any with what you really pay.
@@ -60,6 +60,7 @@ The **Best time to go** card plans the same trip from many start times (every 30
 | [SerpApi](https://serpapi.com) Google Flights | Real flight fares and Google's low / typical / high rating for the day. The free plan has 250 searches a month: one search per plan at most, answers reused for 6 hours, and it rests when fewer than 25 are left. | `serpapi` |
 | [Travelpayouts](https://www.travelpayouts.com) (Aviasales data) | Flight fares from recent searches, a few days old (free, affiliate sign-up) | `travelpayouts` |
 | AeroDataBox (RapidAPI), Aviationstack | Real flight schedules and status: flight numbers and times instead of estimates | `aerodatabox`, `aviationstack` |
+| Greyhound / FlixBus shop search | What each Greyhound and FlixBus ride costs (one adult, booking fee included), when few seats are left or it is sold out, and the day's lowest fare for watched trips. Not a documented service, so it can change without notice; switch it off with `journey.coach_fares`. | none |
 | Parse.bot amtrak.com API | Amtrak fares for watched trips. Unofficial (it scrapes amtrak.com) and its request format is unverified until tried with a key. | `parsebot` |
 | `app/journey/fares.py` | Typical fares for taxis, rideshare, tuk-tuks, moto-taxis, shared taxis and rental cars in about 35 countries (local currency), price tiers elsewhere. Always marked as estimates; override them on the Fares screen. | none |
 
@@ -89,7 +90,7 @@ The schedule and price sources (SerpApi, Travelpayouts, AeroDataBox, Aviationsta
 - `app/journey/transitous.py`, `here_transit.py`, `google_transit.py`, `flights.py`, `road.py`: one module per source, each turning its answers into `app/journey/model.py`'s legs and itineraries.
 - `app/journey/options.py`, `booking.py`: every way to ride one leg (`POST /api/journey/options`), and the booking links for each.
 - `app/roads/`: the road engines and their keys (from Backroad Route Finder).
-- `app/live/`: the live and price sources (Amtraker, flight schedules, flight and Amtrak fares), keyed like the road engines (`kind: data`).
+- `app/live/`: the live and price sources (Amtraker, flight schedules, flight, Amtrak, Greyhound and FlixBus fares), keyed like the road engines (`kind: data`).
 - `app/journey/watching.py`, `app/models/observations.py`, `watches.py`, `outlook.py`: watched trips, what each check saw, and the price outlook; the `watch-trips` job runs due watches every 30 minutes.
 - `app/models/paid_fares.py`, `trips.py`, `fares.py`: what you paid, saved trips, your fare overrides.
 - `app/routes/journey.py`, `places.py`: the API (`config/api.md`); every route is also an MCP tool (`plan_journey`, `sweep_journey`, `ways_to_network`, `local_rides`, `search_places`, `resolve_place`, and the trips, watches, observations, paid-fares and fares tools).

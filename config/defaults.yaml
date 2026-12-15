@@ -330,14 +330,17 @@ places:
 # planner (trains, buses, metros, ferries, shared scooters); empty switches it
 # off. HERE and Google transit are asked as well when a HERE or Google key is
 # set among the road engines' keys. Flights are estimates with links to the
-# search sites. keyed_road_fallback lets a road leg ask the keyed engines
-# (which spend a quota) when OSRM and Valhalla both fail. timeout_s is how
-# long one source may take. [live]
+# search sites. coach_fares looks up what Greyhound and FlixBus rides cost in
+# the search their shop uses (no key, not a documented service).
+# keyed_road_fallback lets a road leg ask the keyed engines (which spend a
+# quota) when OSRM and Valhalla both fail. timeout_s is how long one source
+# may take. [live]
 journey:
   transitous_url: "https://api.transitous.org"
   here_transit: true
   google_transit: true
   flights: true
+  coach_fares: true
   keyed_road_fallback: true
   timeout_s: 25
 

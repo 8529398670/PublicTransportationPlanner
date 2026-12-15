@@ -252,6 +252,7 @@ class JourneySection:
     here_transit: bool
     google_transit: bool
     flights: bool
+    coach_fares: bool
     keyed_road_fallback: bool
     timeout_s: int
 

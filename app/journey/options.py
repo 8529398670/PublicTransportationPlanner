@@ -14,8 +14,8 @@ import copy
 from dataclasses import dataclass , field , replace
 from datetime import timedelta
 
-from app.journey import transitous
-from app.journey.booking import Booker
+from app.journey import coaches , transitous
+from app.journey.booking import Booker , is_flix
 from app.journey.compose import Ask , Problem , Sources , _direct_road , _flights , _wrap_transit , retime
 from app.journey.geo import SourceError , haversine_m , now_iso , parse_time , thin
 from app.journey.model import FLIGHT , HAIL , SELF , TRANSIT , WATER , Itinerary , Leg , Link , Place
@@ -162,8 +162,8 @@ def ride_options( sources: Sources , origin: Place , destination: Place , when: 
             jobs[ kind ] = _pool.submit( _timetabled , sources , ask , kind , ways , min( hours , LOCAL_HOURS ) if local else hours )
     jobs[ "flight" ] = _pool.submit( _flights , ask , sources , origin , destination , when , problems )
     jobs[ "road" ] = _pool.submit( _road , sources , ask )
-    booker = Booker( sources.transitous_url , origin , destination )
-    rides: list[ Ride ] = []
+    booker = Booker( sources.transitous_url , origin , destination , priced=sources.coach_fares )
+    ways: list[ tuple[ str , Itinerary ] ] = []
     for kind , job in jobs.items():
         try:
             found = job.result( timeout=sources.timeout * 3 )
@@ -179,18 +179,21 @@ def ride_options( sources: Sources , origin: Place , destination: Place , when: 
         for itinerary in found:
             if kind == "flight":
                 retime( itinerary , when , False )
-            rides.append( _ride( booker , kind , itinerary , sources.transitous_url ) )
+            ways.append( ( kind , itinerary ) )
+    if sources.coach_fares:
+        problems.extend( Problem( "coach fares" , text ) for text in coaches.price( sources.transitous_url , [ itinerary for _kind , itinerary in ways ] ) )
+    rides = [ _ride( booker , kind , itinerary , sources.transitous_url ) for kind , itinerary in ways ]
     published = next( ( leg.links for ride in rides for leg in ride.itinerary.legs if operator and leg.operator == operator ) , [] )
     book = booker.operator( operator , planned_start or when , published ) if operator else []
     ferry = mode == "ferry" or any( ride.kind == "ferry" for ride in rides )
-    return Options( rides=rides , book=book , problems=problems , compare=booker.compare( planned_start or when , ferry ) )
+    return Options( rides=rides , book=book , problems=problems , compare=booker.compare( planned_start or when , ferry , book ) )
 
 
 def _ride( booker: Booker , kind: str , itinerary: Itinerary , url: str ) -> Ride:
     ride = main_leg( itinerary ) or itinerary.legs[ 0 ]
     for leg in itinerary.legs:
         leg.coords = thin( leg.coords , LINE_POINTS )
-        if leg.family == TRANSIT and leg.operator:
+        if leg.family == TRANSIT and leg.operator and not ( leg.cost and is_flix( leg.operator ) ):   # priced ones have their ticket's link
             # A connecting ride is sold from its own first stop to its own last.
             sold = booker if leg is ride and itinerary.transfers == 0 else Booker( url , leg.origin , leg.destination )
             leg.links = sold.operator( leg.operator , leg.start , leg.links )
