@@ -1,0 +1,12 @@
+<!-- The source of static/icon.png: a route from a stop to a map pin. After a change, run:
+     rsvg-convert -w 512 -h 512 misc/icon.svg -o static/icon.png
+     Keep rx at 88 or less: iOS rounds the home-screen icon more than that, which hides the
+     transparent corners it would otherwise paint black. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="88" fill="#6ccfc6"/>
+  <g transform="translate(32 6)">
+    <path d="M132 388H292a58 58 0 0 0 0-116H216" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="132" cy="388" r="44" fill="#fff" stroke="#243037" stroke-width="32"/>
+    <path fill="#243037" fill-rule="evenodd" d="M216 290C166 236 120 190 120 148a96 96 0 0 1 192 0c0 42-46 88-96 142ZM216 186a38 38 0 1 0 0-76 38 38 0 0 0 0 76Z"/>
+  </g>
+</svg>
