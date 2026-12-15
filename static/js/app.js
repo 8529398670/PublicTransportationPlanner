@@ -317,6 +317,7 @@ const App = {
     if ( !me.viewing ) loading.push( Portal.init( me ) );
     if ( !me.viewing ) loading.push( Sessions.init() );
     if ( !me.viewing ) loading.push( ProviderKeys.init( me ) );
+    if ( !me.viewing ) loading.push( PlaceSearch.init( me ) );
     Plan.init( me );
     Sweep.init();
     loading.push( ViewLinks.init( me ) );

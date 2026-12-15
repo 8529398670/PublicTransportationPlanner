@@ -766,6 +766,20 @@
             </div>
           </section>
 
+          <!-- Google or OpenStreetMap for address search; see place_search.js. -->
+          <section class="card" id="place-search-card" data-path="/account/place-search" data-sign-in hidden>
+            <div class="card-body">
+              <h3 class="card-title" data-i18n="settings.place_search_heading"></h3>
+              <p class="small text-body-secondary" data-i18n="settings.place_search_description"></p>
+              <label class="form-label" for="place-search-source" data-i18n="settings.place_search_label"></label>
+              <select class="form-select w-auto" id="place-search-source">
+                <option value="google" data-i18n="settings.place_search_google"></option>
+                <option value="osm" data-i18n="settings.place_search_osm"></option>
+              </select>
+              <p class="small text-warning-emphasis mt-2 mb-0" id="place-search-no-key" data-i18n="settings.place_search_no_key" hidden></p>
+            </div>
+          </section>
+
           <!-- The road engines and their API keys; see providers.js. Hidden until
                it shows itself. The shared-keys card is the owner's. -->
           <section class="card" id="engines-card" data-path="/account/engines" data-sign-in hidden>
@@ -2020,6 +2034,7 @@
   <script src="/js/jobs.js"></script>
   <script src="/js/webhooks.js"></script>
   <script src="/js/settings.js"></script>
+  <script src="/js/place_search.js"></script>
   <script src="/js/themes_editor.js"></script>
   <script src="/js/instances.js"></script>
   <script src="/js/fresh.js"></script>

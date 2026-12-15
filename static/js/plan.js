@@ -131,7 +131,7 @@ const Plan = {
     // The suggestion box's own state: what it shows, which row the arrow
     // keys are on, and a counter so a slow answer to an older search never
     // replaces the answer to what is typed now.
-    const box = { input: input , list: list , index: index , places: [] , cursor: -1 , asked: 0 };
+    const box = { input: input , list: list , index: index , places: [] , source: "" , cursor: -1 , asked: 0 };
     input.addEventListener( "focus" , () => {
       this.active = index;
       if ( box.places.length ) this.showSuggestions( box );
@@ -155,7 +155,9 @@ const Plan = {
       } else if ( event.key === "Enter" ) {
         event.preventDefault();
         if ( open && box.cursor >= 0 ) this.choose( box , box.places[ box.cursor ] );
-        else if ( open && box.input.value.trim() === box.text ) this.choose( box , box.places[ 0 ] );
+        // An address typed for OpenStreetMap is looked up whole: the rows
+        // are only stops and places that share its number.
+        else if ( open && box.input.value.trim() === box.text && !( box.source === "osm" && ( /\d/.test( box.text ) || box.places.length === 1 ) ) ) this.choose( box , box.places[ 0 ] );
         else {
           this.hideSuggestions( box );
           this.resolve( input.value , index );
@@ -246,11 +248,13 @@ const Plan = {
   },
 
   // Looks up what is typed so far: from three letters (Transitous answers
-  // nothing shorter), stops, stations and places come back mid-word.
+  // nothing shorter), stops, stations and places come back mid-word. Who
+  // answers (box.source) is each person's choice: see place_search.js.
   async suggest( box ) {
     const text = box.input.value.trim();
     const ask = ++box.asked;
-    if ( text.length < 3 || /^-?\d/.test( text ) || /^https?:/.test( text ) ) {
+    // Numbers alone are coordinates (or a house number with no street yet).
+    if ( text.length < 3 || /^[-\d.,\s]+$/.test( text ) || /^https?:/.test( text ) ) {
       box.places = [];
       box.text = "";
       this.hideSuggestions( box );
@@ -258,19 +262,28 @@ const Plan = {
     }
     if ( !box.places.length ) this.noteSuggestions( box , I18n.get( "plan.searching" ) );
     let found = [];
+    let source = "";
     let failed = false;
     try {
-      const near = this.points.find( ( p , i ) => i !== box.index && p.lat != null );
-      const query = "?q=" + encodeURIComponent( text ) + ( near ? "&near_lat=" + near.lat + "&near_lon=" + near.lon : "" );
-      found = ( await Api.request( "/api/places/search" + query ) ).places || [];
+      const reply = await Api.request( "/api/places/suggest" + this.placeQuery( box , text ) );
+      found = reply.places || [];
+      source = reply.source;
     } catch ( error ) {
       failed = true;
     }
     // Something newer was typed, or the row was redrawn, while this was asked.
     if ( ask !== box.asked || !box.input.isConnected ) return;
     box.places = found.slice( 0 , 8 );
+    box.source = source;
     box.text = text;
     box.cursor = -1;
+    // OpenStreetMap's address search may not be asked on every key, so it is
+    // offered as a row of its own: first when the text has a number in it.
+    if ( source === "osm" ) {
+      const lookUp = { name: I18n.get( "plan.look_up" ).replace( "{text}" , () => text ) , label: "" , kind: "look_up" };
+      if ( /\d/.test( text ) ) box.places.unshift( lookUp );
+      else box.places.push( lookUp );
+    }
     if ( !box.places.length ) {
       this.noteSuggestions( box , I18n.get( failed ? "plan.search_failed" : "plan.no_matches" ) );
       return;
@@ -278,7 +291,34 @@ const Plan = {
     this.drawSuggestions( box );
   },
 
-  KIND_ICONS: { stop: "bi-sign-stop" , station: "bi-train-front" , address: "bi-house" , point: "bi-pin-map" },
+  placeQuery( box , text ) {
+    const near = this.points.find( ( p , i ) => i !== box.index && p.lat != null );
+    return "?q=" + encodeURIComponent( text ) + ( near ? "&near_lat=" + near.lat + "&near_lon=" + near.lon : "" );
+  },
+
+  // The whole search for what is typed, listed to pick from.
+  async lookUp( box ) {
+    const text = box.input.value.trim();
+    const ask = ++box.asked;
+    box.places = [];
+    box.cursor = -1;
+    this.noteSuggestions( box , I18n.get( "plan.searching" ) );
+    let found = [];
+    let failed = false;
+    try {
+      found = ( await Api.request( "/api/places/search" + this.placeQuery( box , text ) ) ).places || [];
+    } catch ( error ) {
+      failed = true;
+    }
+    if ( ask !== box.asked || !box.input.isConnected ) return;
+    box.places = found;
+    box.source = "";
+    box.text = text;
+    if ( found.length ) this.drawSuggestions( box );
+    else this.noteSuggestions( box , I18n.get( failed ? "plan.search_failed" : "plan.no_place" ) );
+  },
+
+  KIND_ICONS: { stop: "bi-sign-stop" , station: "bi-train-front" , address: "bi-house" , point: "bi-pin-map" , look_up: "bi-search" },
 
   drawSuggestions( box ) {
     const words = box.text.toLowerCase().split( /\s+/ ).filter( Boolean );
@@ -309,6 +349,8 @@ const Plan = {
         },
       } );
     } );
+    // Google asks to be named where its suggestions are shown without its map.
+    if ( box.source === "google" ) rows.push( Dom.el( "div" , { class: "list-group-item small text-body-secondary text-end py-1" , attrs: { translate: "no" } , text: "Google Maps" } ) );
     Dom.swap( box.list , ...rows );
     this.showSuggestions( box );
   },
@@ -367,16 +409,25 @@ const Plan = {
 
   choose( box , place ) {
     if ( !place ) return;
+    if ( place.kind === "look_up" ) {
+      this.lookUp( box );
+      return;
+    }
     box.asked++;
     this.hideSuggestions( box );
+    if ( place.lat == null ) {
+      this.resolve( place.label || place.name , box.index , place );
+      return;
+    }
     this.set( box.index , { text: place.label || place.name , name: place.name , lat: place.lat , lon: place.lon } );
   },
 
-  async resolve( text , index ) {
+  // picked: a suggestion that came without coordinates (Google's).
+  async resolve( text , index , picked ) {
     if ( !text.trim() ) return;
     try {
-      const place = await Api.post( "/api/places/resolve" , { text: text } );
-      this.set( index , { text: place.label || place.name , name: place.name , lat: place.lat , lon: place.lon } );
+      const place = await Api.post( "/api/places/resolve" , { text: text , place_id: picked ? picked.place_id : "" } );
+      this.set( index , { text: picked ? picked.label : place.label || place.name , name: picked ? picked.name : place.name , lat: place.lat , lon: place.lon } );
     } catch ( error ) {
       Dom.toast( error.message , "danger" );
     }

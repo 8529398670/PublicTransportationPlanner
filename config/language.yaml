@@ -1083,6 +1083,13 @@ webhooks:
 settings:
   heading: "Settings"
   # The road engines cards on the Account screen (static/js/providers.js).
+  place_search_heading: "Address search"
+  place_search_description: "Who finds the addresses and places you type in the planner. Google is better with addresses and half-typed names, and uses the Google key's quota. OpenStreetMap is free; when it is chosen, nothing you type goes to Google's address search."
+  place_search_label: "Search with"
+  place_search_google: "Google"
+  place_search_osm: "OpenStreetMap"
+  place_search_no_key: "There is no Google key you can use yet, so searches use OpenStreetMap. Add one under Routing engines and API keys."
+  place_search_undo: "address search change"
   engines_heading: "Routing engines and API keys"
   engines_description: "Road routing engines the trip planner asks for the drive time and distance of taxi, rideshare, rental car and tuk-tuk legs, and data sources for live train delays, flight schedules and prices (marked Data source; never used for routing). Add your own API key for any of them: your plans then use it (and its free tier) instead of a shared key. Keys are stored encrypted and never shown again after saving."
   engines_kind_data: "Data source"
@@ -1223,6 +1230,8 @@ plan:
   searching: "Searching..."
   no_matches: "No matches. Press Enter to look it up anyway."
   search_failed: "Search is not answering right now. Press Enter to try anyway."
+  look_up: "Look up the address \"{text}\""
+  no_place: "No place found for that."
   swap: "Swap start and destination"
   gap_how: "How to cover this stretch"
   gap_plan: "Plan this stretch for me"

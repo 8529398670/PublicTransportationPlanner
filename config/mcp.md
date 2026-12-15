@@ -77,6 +77,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`files_restore`](#files_restore) | [`POST /api/files/{file_id}/restore`](api.md#post-apifilesfile_idrestore) | any key | Restore a deleted file |
 | [`files_restore_bulk`](#files_restore_bulk) | [`POST /api/bulk/files/restore`](api.md#post-apibulkfilesrestore) | any key | Restore a deleted file, for many at once |
 | [`files_start_upload`](#files_start_upload) | [`POST /api/files`](api.md#post-apifiles) | any key | Start uploading a file |
+| [`get_place_search`](#get_place_search) | [`GET /api/account/place-search`](api.md#get-apiaccountplace-search) | any key | Your place search service |
 | [`label_my_session`](#label_my_session) | [`POST /api/account/sessions/{session_id}/label`](api.md#post-apiaccountsessionssession_idlabel) | any key | Name one of your devices |
 | [`list_my_sessions`](#list_my_sessions) | [`GET /api/account/sessions`](api.md#get-apiaccountsessions) | any key | Your signed-in devices |
 | [`list_team`](#list_team) | [`GET /api/team`](api.md#get-apiteam) | any key | List team |
@@ -108,6 +109,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`routing_engine_test`](#routing_engine_test) | [`POST /api/providers/{engine}/test`](api.md#post-apiprovidersenginetest) | any key | Test a routing engine |
 | [`routing_engines`](#routing_engines) | [`GET /api/providers`](api.md#get-apiproviders) | any key | Routing engines and your keys |
 | [`search_places`](#search_places) | [`GET /api/places/search`](api.md#get-apiplacessearch) | any key | Search places |
+| [`set_place_search`](#set_place_search) | [`POST /api/account/place-search`](api.md#post-apiaccountplace-search) | any key | Choose your place search service |
 | [`set_shortcuts`](#set_shortcuts) | [`POST /api/account/shortcuts`](api.md#post-apiaccountshortcuts) | any key | Change your keyboard shortcuts |
 | [`set_theme`](#set_theme) | [`POST /api/account/theme`](api.md#post-apiaccounttheme) | any key | Pick your theme |
 | [`set_themes`](#set_themes) | [`POST /api/account/themes`](api.md#post-apiaccountthemes) | any key | Replace your own themes |
@@ -1313,6 +1315,21 @@ Reserve room for a file and get where to send it. The bytes do not go through MC
 | `size` | integer | yes | at least 0 |  |
 | `type` | string | no |  | Shown in the list. Downloads are always application/octet-stream. |
 
+## get_place_search
+
+Whether your place searches ask Google or OpenStreetMap.
+
+|  |  |
+|---|---|
+| Route | [`GET /api/account/place-search`](api.md#get-apiaccountplace-search) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+
 ## label_my_session
 
 Give one of your devices a name (at most 80 characters; empty clears it). expect, when given, is the name you think it has now.
@@ -1811,6 +1828,7 @@ One point from what someone typed or pasted: "lat, lon", a Google or Apple Maps 
 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
+| `place_id` | string | no |  | The place_id of a suggestion from GET /api/places/suggest; text is looked up if it cannot be read. |
 | `text` | string | yes | 1 to 2000 characters |  |
 
 ## revoke_my_other_sessions
@@ -1910,6 +1928,22 @@ Places, stops and stations matching a name, nearest to near_lat/near_lon first w
 | `near_lat` | number or null | no | -90 to 90 |  |
 | `near_lon` | number or null | no | -180 to 180 |  |
 | `q` | string | no | at most 200 characters |  |
+
+## set_place_search
+
+Sends your place searches to Google or to OpenStreetMap.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/account/place-search`](api.md#post-apiaccountplace-search) |
+| Read only | no |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `source` | string | yes | one of `google`, `osm` | google needs a Google key, yours or the owner's shared one; osm needs none. |
 
 ## set_shortcuts
 
@@ -2365,6 +2399,7 @@ Routes an API key may call that have no tool, and why.
 | [`GET /api/mcp.json`](api.md#get-apimcpjson) | The MCP reference itself; tools/list gives the same list. |
 | [`GET /api/mcp.md`](api.md#get-apimcpmd) | The MCP reference itself, for people; tools/list gives the same list. |
 | [`GET /api/owner/instances`](api.md#get-apiownerinstances) | For ProjectPortal's control key, which calls the HTTP API; an MCP connection works inside one instance. |
+| [`GET /api/places/suggest`](api.md#get-apiplacessuggest) | for a search box; search_places answers finished text, with coordinates |
 | [`GET /metrics`](api.md#get-metrics) | Scraped by Prometheus over HTTP. |
 | [`POST /api/admin/keys/{key_id}/revoke`](api.md#post-apiadminkeyskey_idrevoke) | Manages API keys, which no MCP tool does. |
 | [`POST /api/admin/users/{user_id}/export`](api.md#post-apiadminusersuser_idexport) | a transfer bundle is a binary stream |

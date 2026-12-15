@@ -28,6 +28,10 @@
       "route": "GET /api/owner/instances"
     },
     {
+      "reason": "for a search box; search_places answers finished text, with coordinates",
+      "route": "GET /api/places/suggest"
+    },
+    {
       "reason": "Scraped by Prometheus over HTTP.",
       "route": "GET /metrics"
     },
@@ -2946,6 +2950,24 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Your place search service"
+      },
+      "description": "Whether your place searches ask Google or OpenStreetMap.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "get_place_search",
+      "route": "GET /api/account/place-search",
+      "title": "Your place search service"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Name one of your devices"
       },
@@ -4463,6 +4485,11 @@
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "place_id": {
+            "description": "The place_id of a suggestion from GET /api/places/suggest; text is looked up if it cannot be read.",
+            "pattern": "^[A-Za-z0-9_-]{0,400}$",
+            "type": "string"
+          },
           "text": {
             "maxLength": 2000,
             "minLength": 1,
@@ -4652,6 +4679,36 @@
       "name": "search_places",
       "route": "GET /api/places/search",
       "title": "Search places"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Choose your place search service"
+      },
+      "description": "Sends your place searches to Google or to OpenStreetMap.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "description": "google needs a Google key, yours or the owner's shared one; osm needs none.",
+            "enum": [
+              "google",
+              "osm"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "name": "set_place_search",
+      "route": "POST /api/account/place-search",
+      "title": "Choose your place search service"
     },
     {
       "adminOnly": false,

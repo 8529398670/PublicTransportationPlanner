@@ -14,6 +14,7 @@ Then open **Plan a trip** (the first screen).
 ## The Plan screen
 
 - **Where:** a start, a destination, and any stops between. Type a name (places, stops and stations worldwide), `lat, lon`, or paste a Google or Apple Maps link; or tap the map; or use your location.
+- **Address search:** Google by default (Places API (New), with the same Google key as the road engine: yours or the owner's shared one), or OpenStreetMap (Nominatim for addresses, Transitous for stops and stations). Each person picks one under Account, Address search. Without a usable Google key, or when Google fails, searches use OpenStreetMap.
 - **Each stretch** between two points is either planned for you, or fixed: pick the mode (tuk-tuk, ferry, hitch...), and optionally how long it takes, what it costs, the currency and whether it is cash.
 - **Main ride:** pick train, long-distance bus or ferry and the planner finds the nearest stations of that kind at each end (Huber Heights to Olympia by train: Cincinnati Union Terminal), plans the long ride between them, and plans getting to and from them by everything else: local bus, a ride, a walk.
 - **Willing to use:** tick the modes you will take. Rides (taxi, rideshare, tuk-tuk...) default to what is usual where you are.

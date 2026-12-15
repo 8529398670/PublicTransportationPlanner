@@ -58,6 +58,8 @@ An error reply is a JSON object whose `error` says what went wrong.
 | POST | [`/api/account/login-link/cancel`](#post-apiaccountlogin-linkcancel) | Stop your own login link working | browser session or API key, anyone signed in |
 | POST | [`/api/account/password`](#post-apiaccountpassword) | Set or clear your password | browser session only, anyone signed in |
 | POST | [`/api/account/pin`](#post-apiaccountpin) | Set or clear your PIN | browser session only, anyone signed in |
+| GET | [`/api/account/place-search`](#get-apiaccountplace-search) | Your place search service | browser session or API key, anyone signed in |
+| POST | [`/api/account/place-search`](#post-apiaccountplace-search) | Choose your place search service | browser session or API key, anyone signed in |
 | POST | [`/api/account/rename`](#post-apiaccountrename) | Rename your account | browser session or API key, anyone signed in |
 | GET | [`/api/account/sessions`](#get-apiaccountsessions) | Your signed-in devices | browser session or API key, anyone signed in |
 | POST | [`/api/account/sessions/revoke-others`](#post-apiaccountsessionsrevoke-others) | Sign out every other device | browser session or API key, anyone signed in |
@@ -182,6 +184,51 @@ Set or clear your PIN
 |---|---|---|---|---|
 | `has_pin` | boolean | yes |  |  |
 | `ok` | boolean | yes |  |  |
+
+### GET /api/account/place-search
+
+Your place search service
+
+Whether your place searches ask Google or OpenStreetMap.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`get_place_search`](mcp.md#get_place_search) |
+| Errors | 401, 429, 503 |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `source` | string | yes | one of `google`, `osm` | What you chose: google unless you changed it. |
+| `using` | string | yes | one of `google`, `osm` | What your searches ask now: osm while there is no Google key you may use. |
+
+### POST /api/account/place-search
+
+Choose your place search service
+
+Sends your place searches to Google or to OpenStreetMap.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`set_place_search`](mcp.md#set_place_search) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `source` | string | yes | one of `google`, `osm` | google needs a Google key, yours or the owner's shared one; osm needs none. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `source` | string | yes | one of `google`, `osm` | What you chose: google unless you changed it. |
+| `using` | string | yes | one of `google`, `osm` | What your searches ask now: osm while there is no Google key you may use. |
 
 ### POST /api/account/rename
 
@@ -5607,6 +5654,7 @@ Changes the fields you give of one of your paid fares; what is left out stays (a
 |---|---|---|---|
 | POST | [`/api/places/resolve`](#post-apiplacesresolve) | Resolve a place | browser session or API key, anyone signed in |
 | GET | [`/api/places/search`](#get-apiplacessearch) | Search places | browser session or API key, anyone signed in |
+| GET | [`/api/places/suggest`](#get-apiplacessuggest) | Suggest places while typing | browser session or API key, anyone signed in |
 
 ### POST /api/places/resolve
 
@@ -5625,6 +5673,7 @@ One point from what someone typed or pasted: "lat, lon", a Google or Apple Maps 
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `place_id` | string | no |  | The place_id of a suggestion from GET /api/places/suggest; text is looked up if it cannot be read. |
 | `text` | string | yes | 1 to 2000 characters |  |
 
 **Reply 200**: Success
@@ -5656,6 +5705,33 @@ Places, stops and stations matching a name, nearest to near_lat/near_lon first w
 | Field | Type | Required | Limits | Description |
 |---|---|---|---|---|
 | `places` | array of [`FoundPlace`](#foundplace) | yes |  |  |
+
+### GET /api/places/suggest
+
+Suggest places while typing
+
+Places for text that is not finished yet, by Google or OpenStreetMap, whichever you chose (POST /api/account/place-search). Google's come without coordinates. With source osm, addresses are only looked up by GET /api/places/search: the public Nominatim does not allow searching on every key.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | None, HTTP only: for a search box; search_places answers finished text, with coordinates |
+| Errors | 400, 401, 429, 503 |
+
+**Parameters**
+
+| Name | In | Type | Required | Limits | Description |
+|---|---|---|---|---|---|
+| `q` | query | string | no | at most 200 characters |  |
+| `near_lat` | query | number or null | no | -90 to 90 |  |
+| `near_lon` | query | number or null | no | -180 to 180 |  |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `places` | array of [`SuggestedPlace`](#suggestedplace) | yes |  |  |
+| `source` | string | yes |  | Who answered: google, or osm (OpenStreetMap and Transitous). |
 
 ## Prices and history
 
@@ -7185,6 +7261,17 @@ One of these:
 |---|---|---|---|---|
 | `challenge` | string | yes |  |  |
 | `two_factor` | boolean | yes |  |  |
+
+### SuggestedPlace
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `kind` | string | no |  |  |
+| `label` | string | yes |  |  |
+| `lat` | number or null | yes |  | Null for Google's: send place_id to POST /api/places/resolve. |
+| `lon` | number or null | yes |  |  |
+| `name` | string | yes |  |  |
+| `place_id` | string | no |  |  |
 
 ### SweepOption
 

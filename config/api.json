@@ -2956,6 +2956,42 @@
           }
         ]
       },
+      "SuggestedPlace": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lat": {
+            "description": "Null for Google's: send place_id to POST /api/places/resolve.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "place_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "lat",
+          "lon",
+          "name"
+        ],
+        "type": "object"
+      },
       "SweepOption": {
         "properties": {
           "cost_usd": {
@@ -4383,6 +4419,160 @@
         ]
       },
       "x-feature": "invite_links"
+    },
+    "/api/account/place-search": {
+      "get": {
+        "description": "Whether your place searches ask Google or OpenStreetMap.",
+        "operationId": "get_api_account_place_search",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "source": {
+                      "description": "What you chose: google unless you changed it.",
+                      "enum": [
+                        "google",
+                        "osm"
+                      ],
+                      "type": "string"
+                    },
+                    "using": {
+                      "description": "What your searches ask now: osm while there is no Google key you may use.",
+                      "enum": [
+                        "google",
+                        "osm"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "using"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Your place search service",
+        "tags": [
+          "Account"
+        ]
+      },
+      "post": {
+        "description": "Sends your place searches to Google or to OpenStreetMap.",
+        "operationId": "post_api_account_place_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "source": {
+                    "description": "google needs a Google key, yours or the owner's shared one; osm needs none.",
+                    "enum": [
+                      "google",
+                      "osm"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "source": {
+                      "description": "What you chose: google unless you changed it.",
+                      "enum": [
+                        "google",
+                        "osm"
+                      ],
+                      "type": "string"
+                    },
+                    "using": {
+                      "description": "What your searches ask now: osm while there is no Google key you may use.",
+                      "enum": [
+                        "google",
+                        "osm"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "using"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Choose your place search service",
+        "tags": [
+          "Account"
+        ]
+      }
     },
     "/api/account/rename": {
       "post": {
@@ -22792,6 +22982,11 @@
                     "description": "From GET /api/me. Browser sessions only.",
                     "type": "string"
                   },
+                  "place_id": {
+                    "description": "The place_id of a suggestion from GET /api/places/suggest; text is looked up if it cannot be read.",
+                    "pattern": "^[A-Za-z0-9_-]{0,400}$",
+                    "type": "string"
+                  },
                   "text": {
                     "maxLength": 2000,
                     "minLength": 1,
@@ -22936,6 +23131,99 @@
         "tags": [
           "Places"
         ]
+      }
+    },
+    "/api/places/suggest": {
+      "get": {
+        "description": "Places for text that is not finished yet, by Google or OpenStreetMap, whichever you chose (POST /api/account/place-search). Google's come without coordinates. With source osm, addresses are only looked up by GET /api/places/search: the public Nominatim does not allow searching on every key.",
+        "operationId": "get_api_places_suggest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near_lat",
+            "schema": {
+              "maximum": 90,
+              "minimum": -90,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "near_lon",
+            "schema": {
+              "maximum": 180,
+              "minimum": -180,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "places": {
+                      "items": {
+                        "$ref": "#/components/schemas/SuggestedPlace"
+                      },
+                      "type": "array"
+                    },
+                    "source": {
+                      "description": "Who answered: google, or osm (OpenStreetMap and Transitous).",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "places",
+                    "source"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Suggest places while typing",
+        "tags": [
+          "Places"
+        ],
+        "x-mcp-http": "for a search box; search_places answers finished text, with coordinates"
       }
     },
     "/api/portal/owner-login-link": {
