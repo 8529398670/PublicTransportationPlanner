@@ -1,0 +1,388 @@
+# Official city taxi meter rates and fixed airport fares.
+#
+# Read once by app/journey/fares.py (city_at, flat_fare). Retrieved 2026-12-14.
+#
+# Fields of a city:
+#   id, name, country (ISO code), lat / lon / radius_km (where the rate applies),
+#   currency, confidence ("official" = the regulator's or city's own table;
+#   "derived" = computed from official documents, see notes; "press" = reported
+#   by news outlets, the official text was not reachable),
+#   rate: { base, per_km, per_min, minimum, included_km, tiers, extras }
+#     base         the flag fall / initial charge, which pays for included_km
+#     per_km       the distance rate after that (per-mile and per-unit tariffs are
+#                  converted to km; the original wording is in notes)
+#     tiers        optional [ { from_km, per_km } ]: the distance rate changes with
+#                  the distance travelled (from the start of the trip); replaces per_km
+#     per_min      the official waiting / slow-traffic rate per minute. A meter only
+#                  runs it while the car is slow or stopped, so fares.py charges it for
+#                  a share of the ride (TIME_SHARE, 30 percent) and not all of it
+#     minimum      the least fare, 0 when there is none
+#     extras       a charge the passenger always pays on top (mandatory surcharges)
+#   surcharges (text), notes, source (URL), effective (date or note), checked (date)
+#
+# Fields of a flat fare: name, from / to (each a circle {lat, lon, radius_km} or a list
+# of circles), amount, plus (mandatory extras on top), currency, notes, source, effective,
+# checked. A flat fare holds in both directions.
+
+cities:
+  - id: nyc
+    name: New York City (TLC yellow cab)
+    country: US
+    lat: 40.7128
+    lon: -73.9800
+    radius_km: 25
+    currency: USD
+    confidence: official
+    rate: { base: 3.00, per_km: 2.1747, per_min: 0.70, minimum: 0, included_km: 0, extras: 1.50 }
+    surcharges: "Overnight 8pm-6am $1.00; weekday rush 4pm-8pm $2.50; NYS congestion surcharge $2.50 (trips below 96th St); MTA congestion toll $0.75 (below 60th St); LaGuardia $5.00; tolls and tip extra. Extras of 1.50 in the rate are the always-charged $1.00 improvement and $0.50 MTA surcharges."
+    notes: "$0.70 per 1/5 mile above 12 mph (3.50 per mile = 2.1747 per km) or $0.70 per 60 seconds in slow traffic."
+    source: https://www.nyc.gov/site/tlc/passengers/taxi-fare.page
+    effective: "2022-11 rate, still the current TLC page"
+    checked: 2026-12-14
+
+  - id: sf
+    name: San Francisco (SFMTA taxi)
+    country: US
+    lat: 37.7749
+    lon: -122.4194
+    radius_km: 9
+    currency: USD
+    confidence: official
+    rate: { base: 4.15, per_km: 2.0195, per_min: 0.65, minimum: 0, included_km: 0.3219, extras: 0 }
+    surcharges: "SFO pick-up $6.00; trips over 15 miles beyond the city limit 150 percent of the meter; up to $1 per bag that does not fit the cabin."
+    notes: "Flag $4.15 covers the first 1/5 mile; then $0.65 per 1/5 mile (3.25 per mile = 2.0195 per km); $0.65 per minute waiting or in traffic."
+    source: https://www.sfmta.com/node/19211
+    effective: 2022-11-17
+    checked: 2026-12-14
+
+  - id: dc
+    name: Washington DC (DFHV taxi)
+    country: US
+    lat: 38.9072
+    lon: -77.0369
+    radius_km: 12
+    currency: USD
+    confidence: official
+    rate: { base: 4.00, per_km: 1.5907, per_min: 0.4167, minimum: 0, included_km: 0.2012, extras: 0.50 }
+    surcharges: "Passenger surcharge $0.50 per trip (in extras); emergency fuel surcharge $1.00 per trip until 2026-12-25 (not in extras); phone dispatch $2.00; each extra passenger $1.00; snow emergency $15."
+    notes: "Drop rate $4.00 for the first 1/8 mile; $2.56 per mile (1.5907 per km); waiting $25 per hour."
+    source: https://dfhv.dc.gov/page/taxicab-fares
+    effective: 2024-08-02
+    checked: 2026-12-14
+
+  - id: boston
+    name: Boston (Police Hackney Carriage Unit)
+    country: US
+    lat: 42.3601
+    lon: -71.0589
+    radius_km: 10
+    currency: USD
+    confidence: official
+    rate: { base: 2.60, per_km: 1.7398, per_min: 0.4667, minimum: 0, included_km: 0.2299, extras: 0 }
+    surcharges: "Tolls extra; trips to Logan Airport and the North Shore include a $2.75 passenger-paid toll."
+    notes: "$2.60 for the first 1/7 mile; $0.40 per further 1/7 mile (2.80 per mile = 1.7398 per km); waiting $28 per hour. The page is undated and a fare review was before the council in mid-2026; confirm before relying on it."
+    source: https://police.boston.gov/taxi-rates/
+    effective: "not stated on the page"
+    checked: 2026-12-14
+
+  - id: la
+    name: Los Angeles (LADOT taxi)
+    country: US
+    lat: 34.0522
+    lon: -118.2437
+    radius_km: 20
+    currency: USD
+    confidence: official
+    rate: { base: 3.10, per_km: 1.8454, per_min: 0.5352, minimum: 0, included_km: 0.1797, extras: 0 }
+    surcharges: "Trips starting at LAX: $4.00 surcharge and a $16.50 minimum fare on top of it."
+    notes: "Flag $3.10 covers 1/9 mile or 37 seconds; $0.33 per further 1/9 mile (2.97 per mile = 1.8454 per km); $0.33 per 37 seconds of waiting. This is LADOT's taxicab rate sheet dated 2023; no newer official sheet was found, so it may be out of date."
+    source: https://ladot.lacity.gov/sites/default/files/documents/taxicab-rates-2023.pdf
+    effective: "2023 sheet"
+    checked: 2026-12-14
+
+  - id: toronto
+    name: Toronto (taxicab tariff)
+    country: CA
+    lat: 43.7001
+    lon: -79.4163
+    radius_km: 22
+    currency: CAD
+    confidence: official
+    rate: { base: 3.25, per_km: 1.7483, per_min: 0.5172, minimum: 0, included_km: 0.143, extras: 1.00 }
+    surcharges: "Taxicab fuel surcharge $1.00 per trip (in extras; the city says meters start at $4.25); extra passenger beyond four $2.00; card fee may apply."
+    notes: "$3.25 for the first 0.143 km; $0.25 per further 0.143 km (1.7483 per km); $0.25 per 29 seconds of waiting."
+    source: https://www.toronto.ca/legdocs/municode/toronto-code-546.pdf
+    effective: "Chapter 546, Appendix A, consolidated 2026-09-01"
+    checked: 2026-12-14
+
+  - id: london
+    name: London (TfL taxi, Tariff 1, Mon-Fri 05:00-20:00)
+    country: GB
+    lat: 51.5074
+    lon: -0.1278
+    radius_km: 20
+    currency: GBP
+    confidence: derived
+    rate: { base: 4.40, per_km: 2.557, per_min: 0.7137, minimum: 4.40, included_km: 0, extras: 0 }
+    surcharges: "Tariff 2 (evenings, weekends) and Tariff 3 (22:00-05:00, public holidays) cost more; Heathrow pick-up from the rank £1.60, drop-off £6.00; London City drop-off £6.00; phone/app booking up to £2.00; Christmas/New Year £4.00."
+    notes: "TfL's published tariff is 20p per distance-or-time unit, which this models as a flat start plus a rate. DERIVED: the board paper (option 3, approved: minimum fare 4.20 then 4.40) gives Tariff 1 as £4.00 per mile and £41.62 per hour for 2025; Notice 04/26 raised Tariffs 1-3 by 2.88 percent (£4.115 per mile = 2.557 per km; £42.82 per hour). The 4.40 start is the minimum fare; it reproduces the typical fares on TfL's 2026 fare card (1 mile about £8.50, 2 miles about £12.60, 4 miles about £21) but TfL's own initial-charge figure was not found. Over six miles Tariff 4 applies."
+    source: https://content.tfl.gov.uk/04-26-taxi-fares-and-tariffs-update.pdf
+    effective: 2026-04-25
+    checked: 2026-12-14
+
+  - id: paris
+    name: Paris (taxis parisiens, tarif B)
+    country: FR
+    lat: 48.8566
+    lon: 2.3522
+    radius_km: 7
+    currency: EUR
+    confidence: official
+    rate: { base: 3.00, per_km: 1.66, per_min: 0.876, minimum: 8.00, included_km: 0, extras: 0 }
+    surcharges: "Tarif A (urban zone 10:00-17:00) 1.30 per km, 39.55 per hour; tarif C (nights, Sundays, beyond the suburban zone) 1.76 per km, 43.15 per hour; tarif B (used here, the most hours) 1.66 per km, 52.56 per hour. Booking supplement 4 (immediate) or 7 (in advance); minimum fare 8.00 supplements included."
+    notes: "Tarif B applies in the urban zone 17:00-10:00 and Sundays, in the suburban zone 07:00-19:00 and on the airport runs."
+    source: https://www.prefectures-regions.gouv.fr/ile-de-france/irecontenu/telechargement/134824/987340/file/recueil-75-2026-047-recueil-des-actes-administratifs-special%20du%2021.01.2026.pdf
+    effective: 2026-01-21
+    checked: 2026-12-14
+
+  - id: berlin
+    name: Berlin (Taxitarif, normal rate)
+    country: DE
+    lat: 52.5200
+    lon: 13.4050
+    radius_km: 20
+    currency: EUR
+    confidence: official
+    rate:
+      base: 4.30
+      per_km: 2.40
+      tiers: [ { from_km: 0 , per_km: 2.80 } , { from_km: 3 , per_km: 2.60 } , { from_km: 7 , per_km: 2.10 } ]
+      per_min: 0.65
+      minimum: 0
+      included_km: 0
+      extras: 0
+    surcharges: "Trips starting at BER 1.50; radio-taxi voucher 1.50; large taxi or bulky luggage 6.00. Pre-booked fixed prices are allowed from 28 May 2024 within -10 to +20 percent of the meter."
+    notes: "2.80 per km for the first 3 km, 2.60 from 3 to 7 km, 2.10 beyond; waiting 39 per hour. There is no official flat fare to BER."
+    source: https://www.berlin.de/tourismus/infos/1756978-1721039-taxi-phone-numbers-fares-rules.html
+    effective: "page of 2026-07-01"
+    checked: 2026-12-14
+
+  - id: amsterdam
+    name: Amsterdam (national maximum for rank and street-hail taxis)
+    country: NL
+    lat: 52.3676
+    lon: 4.9041
+    radius_km: 12
+    currency: EUR
+    confidence: official
+    rate: { base: 4.31, per_km: 3.17, per_min: 0.52, minimum: 0, included_km: 0, extras: 0 }
+    surcharges: "Vans for 5-8 people: 8.77 start, 4.00 per km, 0.59 per minute. Other taxis set their own rates, shown on a tariff card."
+    notes: "These are the Dutch government's 2026 maximum rates for taxis on the rank and hail market (up to 4 passengers); the page does not name Amsterdam, and no Amsterdam-specific table was found. The real fare can be lower."
+    source: https://www.rijksoverheid.nl/onderwerpen/taxi/vraag-en-antwoord/wat-zijn-de-kosten-voor-een-taxi
+    effective: 2026-01-01
+    checked: 2026-12-14
+
+  - id: madrid
+    name: Madrid (Tarifa 1, weekdays 07:00-21:00)
+    country: ES
+    lat: 40.4168
+    lon: -3.7038
+    radius_km: 15
+    currency: EUR
+    confidence: derived
+    rate: { base: 2.55, per_km: 1.40, per_min: 0.45, minimum: 0, included_km: 0, extras: 0 }
+    surcharges: "Tarifa 2 (evenings, weekends) and 3 cost more; supplements for airport, stations and bookings apply; airport minimum run (Tarifa 3) 22.00 for the first 9 km outside the M-30."
+    notes: "For 2026 the council and Comunidad de Madrid raised the per-km price from 1.35 to 1.40 and the hour from 26.50 to 27 (2.38 percent) and kept the start price; the start 2.55 is from the 2024 council tariff report (the 2026 report only says it was kept). A 2027 rise to 2.60 and 1.50 per km has been agreed but is not in force."
+    source: https://www.ultimahora.es/noticias/comunidades/2025/12/07/2526987/tarifas-taxi-ciudad-madrid-suben-partir-del-enero-2026.html
+    effective: 2026-01-01
+    checked: 2026-12-14
+
+  - id: tokyo
+    name: Tokyo (23 wards, Musashino, Mitaka; standard car, upper-limit fare A)
+    country: JP
+    lat: 35.6762
+    lon: 139.6503
+    radius_km: 20
+    currency: JPY
+    confidence: official
+    rate: { base: 500, per_km: 431.03, per_min: 70.59, minimum: 0, included_km: 1.0, extras: 0 }
+    surcharges: "Late night 22:00-05:00 adds 20 percent (reported, not in the notice); fares B and the lower limit are a little lower; booking and expressway tolls extra."
+    notes: "500 yen for the first 1.0 km, then 100 yen per 232 m (431.03 per km) or per 1 min 25 s at low speed (70.59 per minute). Since 2026-04-20 the first distance is 1.0 km (was 1.096) and the step 232 m (was 255)."
+    source: https://wwwtb.mlit.go.jp/kanto/content/000369955.pdf
+    effective: 2026-04-20
+    checked: 2026-12-14
+
+  - id: singapore
+    name: Singapore (standard taxi)
+    country: SG
+    lat: 1.3521
+    lon: 103.8198
+    radius_km: 22
+    currency: SGD
+    confidence: official
+    rate:
+      base: 4.40
+      per_km: 0.65
+      tiers: [ { from_km: 1 , per_km: 0.65 } , { from_km: 10 , per_km: 0.7429 } ]
+      per_min: 0.3467
+      minimum: 0
+      included_km: 1.0
+      extras: 0
+    surcharges: "Peak 25 percent of the meter (weekday 06:00-09:29 and 17:00-23:59; weekends 10:00-13:59 and 17:00-23:59); midnight to 05:59 50 percent; Changi $6-8, city area $3 (17:00-24:00), other places $2-5; booking fee $2.30. Not in the rate."
+    notes: "Flag-down is set by each operator between $4.40 and $5.20 (the lowest is used); 26 cents per 400 m for 1-10 km (0.65 per km) and per 350 m above 10 km; waiting 26 cents per 45 s. Operators added a temporary 1 cent per unit from March 2026 (end date reported as 2026-11-30 or later); not applied."
+    source: https://www.lta.gov.sg/content/ltagov/en/getting_around/point_to_point_transport_and_cross_border_services/taxi_fares_payment_methods.html
+    effective: "LTA page updated 2025-11-10"
+    checked: 2026-12-14
+
+  - id: hongkong
+    name: Hong Kong (urban red taxi)
+    country: HK
+    lat: 22.3000
+    lon: 114.1750
+    radius_km: 9.5
+    currency: HKD
+    confidence: official
+    rate:
+      base: 29
+      per_km: 10.5
+      tiers: [ { from_km: 2 , per_km: 10.5 } , { from_km: 9 , per_km: 7.0 } ]
+      per_min: 2.1
+      minimum: 0
+      included_km: 2.0
+      extras: 0
+    surcharges: "Baggage $6 per piece; phone booking $5; tunnel tolls (Cross-Harbour, Eastern, Western $25 plus the return toll $25, Tai Lam $28, Tate's Cairn $20, Aberdeen, Shing Mun and Lion Rock $8)."
+    notes: "$29 for the first 2 km, then $2.1 per 200 m (10.5 per km) until the fare reaches $102.5 (about 9 km) and $1.4 per 200 m (7 per km) after; $2.1 per minute of waiting. New Territories and Lantau taxis have other tables."
+    source: https://www.td.gov.hk/filemanager/en/content_276/TaxiFareTable20260510.pdf
+    effective: "Transport Department table dated 2026-05-10"
+    checked: 2026-12-14
+
+  - id: sydney
+    name: Sydney (maximum rank and hail taxi fares, urban)
+    country: AU
+    lat: -33.8688
+    lon: 151.2093
+    radius_km: 25
+    currency: AUD
+    confidence: official
+    rate:
+      base: 5.17
+      per_km: 2.61
+      tiers: [ { from_km: 0 , per_km: 2.61 } , { from_km: 12 , per_km: 2.37 } ]
+      per_min: 1.13
+      minimum: 0
+      included_km: 0
+      extras: 0
+    surcharges: "Night 22:00-06:00 3.10 per km (first 12 km) and 2.82 after; peak hire charge 2.65 on Friday, Saturday and the night before public holidays 22:00-06:00; temporary passenger service levy $1.20 plus GST may be added."
+    notes: "Maximum fares set by NSW (IPART review); operators may charge less. Waiting 67.78 per hour when under 26 km/h."
+    source: https://transportnsw.info/travel-info/ways-to-get-around/taxi-hire-vehicle/rank-hail-taxi-fares-charges
+    effective: "current Transport for NSW page; start date not stated"
+    checked: 2026-12-14
+
+  - id: mexico_city
+    name: Mexico City (taxi libre)
+    country: MX
+    lat: 19.4326
+    lon: -99.1332
+    radius_km: 22
+    currency: MXN
+    confidence: press
+    rate: { base: 8.74, per_km: 4.28, per_min: 1.4267, minimum: 0, included_km: 0, extras: 0 }
+    surcharges: "Taxi de sitio banderazo 13.10 and 1.30 per step; radio taxi 27.30 and 1.84 per step; night rates are higher."
+    notes: "Banderazo 8.74 plus 1.07 per 250 m (4.28 per km) or per 45 seconds of waiting (1.4267 per minute), as reported by Mexican press (TV Azteca, El Cronista, 2026). The Gaceta Oficial / SEMOVI text was not reachable, so check it."
+    source: https://www.tvazteca.com/aztecanoticias/cuanto-cuesta-el-pasaje-en-cdmx-las-tarifas-actualizadas-metro-metrobus-trolebus-camiones-mundial-2026/
+    effective: "not stated"
+    checked: 2026-12-14
+
+flat_fares:
+  - name: JFK Airport and Manhattan
+    from: { lat: 40.6413, lon: -73.7781, radius_km: 3.5 }
+    to:
+      - { lat: 40.7200, lon: -74.0000, radius_km: 2.2 }
+      - { lat: 40.7580, lon: -73.9855, radius_km: 2.8 }
+      - { lat: 40.7900, lon: -73.9650, radius_km: 2.6 }
+      - { lat: 40.8150, lon: -73.9450, radius_km: 2.6 }
+      - { lat: 40.8450, lon: -73.9350, radius_km: 2.2 }
+    amount: 70
+    plus: 1.50
+    currency: USD
+    notes: "$70 each way between JFK and Manhattan, plus $0.50 MTA and $1.00 improvement surcharges (in plus), tolls, tip, the $5.00 weekday 4-8pm rush surcharge and the congestion charge. The Manhattan area is approximated with five circles."
+    source: https://www.nyc.gov/site/tlc/passengers/taxi-fare.page
+    effective: "2022-11 rate, still the current TLC page"
+    checked: 2026-12-14
+
+  - name: Paris Charles de Gaulle and Paris right bank
+    from: { lat: 49.0097, lon: 2.5479, radius_km: 3.5 }
+    to: { lat: 48.8730, lon: 2.3400, radius_km: 4.2 }
+    amount: 56
+    plus: 0
+    currency: EUR
+    notes: "Forfait Roissy-CDG, both directions, direct run, Paris right bank (north of the Seine, inside the ring road). The area is a circle, so it is approximate."
+    source: https://entreprendre.service-public.gouv.fr/actualites/A15396
+    effective: 2026-02-01
+    checked: 2026-12-14
+
+  - name: Paris Charles de Gaulle and Paris left bank
+    from: { lat: 49.0097, lon: 2.5479, radius_km: 3.5 }
+    to: { lat: 48.8430, lon: 2.3350, radius_km: 3.3 }
+    amount: 65
+    plus: 0
+    currency: EUR
+    notes: "Forfait Roissy-CDG, both directions, Paris left bank (south of the Seine, inside the ring road)."
+    source: https://entreprendre.service-public.gouv.fr/actualites/A15396
+    effective: 2026-02-01
+    checked: 2026-12-14
+
+  - name: Paris Orly and Paris right bank
+    from: { lat: 48.7253, lon: 2.3594, radius_km: 3.0 }
+    to: { lat: 48.8730, lon: 2.3400, radius_km: 4.2 }
+    amount: 45
+    plus: 0
+    currency: EUR
+    notes: "Forfait Orly, both directions, Paris right bank."
+    source: https://entreprendre.service-public.gouv.fr/actualites/A15396
+    effective: 2026-02-01
+    checked: 2026-12-14
+
+  - name: Paris Orly and Paris left bank
+    from: { lat: 48.7253, lon: 2.3594, radius_km: 3.0 }
+    to: { lat: 48.8430, lon: 2.3350, radius_km: 3.3 }
+    amount: 36
+    plus: 0
+    currency: EUR
+    notes: "Forfait Orly, both directions, Paris left bank."
+    source: https://entreprendre.service-public.gouv.fr/actualites/A15396
+    effective: 2026-02-01
+    checked: 2026-12-14
+
+  - name: Madrid-Barajas Airport and central Madrid (inside the M-30)
+    from: { lat: 40.4936, lon: -3.5668, radius_km: 3.5 }
+    to: { lat: 40.4168, lon: -3.7038, radius_km: 5.5 }
+    amount: 33
+    plus: 0
+    currency: EUR
+    notes: "Tarifa 4, fixed fare, any hour, no supplements, to any point inside the M-30 ring road (approximated by a circle round the Puerta del Sol). 34 is agreed for 2027."
+    source: https://www.comunidad.madrid/consumo/servicios-taxi-derechos-cuando-viaja
+    effective: 2026-01-01
+    checked: 2026-12-14
+
+  - name: LAX and downtown Los Angeles
+    from: { lat: 33.9416, lon: -118.4085, radius_km: 3.0 }
+    to: { lat: 34.0450, lon: -118.2450, radius_km: 2.5 }
+    amount: 51.15
+    plus: 4.00
+    currency: USD
+    notes: "Flat fare per trip between LAX and downtown (Alameda St, Santa Monica Fwy, Harbor Fwy, Cesar Chavez Ave, plus Union Station and Chinatown), plus the $4.00 LAX surcharge (in plus). From LADOT's 2023 sheet."
+    source: https://ladot.lacity.gov/sites/default/files/documents/taxicab-rates-2023.pdf
+    effective: "2023 sheet"
+    checked: 2026-12-14
+
+  - name: Sydney Airport and Sydney CBD
+    from: { lat: -33.9461, lon: 151.1772, radius_km: 2.5 }
+    to: { lat: -33.8688, lon: 151.2093, radius_km: 3.0 }
+    amount: 60
+    plus: 0
+    currency: AUD
+    notes: "Fixed fare trial for a non-maxi taxi (80 for a maxi-cab with 5 or more passengers or one requested at an airport rank); 18-month trial from 2025-11-03."
+    source: https://transportnsw.info/travel-info/ways-to-get-around/taxi-hire-vehicle/rank-hail-taxi-fares-charges
+    effective: 2025-11-03
+    checked: 2026-12-14

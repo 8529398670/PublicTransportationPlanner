@@ -7,7 +7,7 @@ secret.key
 secret.key.*
 config.yaml.bak
 .config.yaml.*.tmp
-data/
+/data/
 .claude/
 *.db
 *.db-wal
