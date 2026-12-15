@@ -2609,6 +2609,44 @@
         ],
         "type": "object"
       },
+      "RideOption": {
+        "properties": {
+          "book": {
+            "items": {
+              "$ref": "#/components/schemas/JourneyLink"
+            },
+            "type": "array"
+          },
+          "itinerary": {
+            "$ref": "#/components/schemas/Itinerary"
+          },
+          "kind": {
+            "enum": [
+              "bus",
+              "train",
+              "metro",
+              "ferry",
+              "flight",
+              "road"
+            ],
+            "type": "string"
+          },
+          "line": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "book",
+          "itinerary",
+          "kind",
+          "line",
+          "operator"
+        ],
+        "type": "object"
+      },
       "RotatedKey": {
         "properties": {
           "credential": {
@@ -15021,6 +15059,176 @@
           }
         ],
         "summary": "Ways onto the network",
+        "tags": [
+          "Journey"
+        ]
+      }
+    },
+    "/api/journey/options": {
+      "post": {
+        "description": "Between two stops of a planned trip, every departure of every bus, train and ferry operator within hours of when (under 60 km: within 4 hours, with metros and trams), the same stretch by road, and estimated flights when it is far enough. Each ride has the links where it is booked, with the cities and date filled in where the seller's site takes them. book is where the leg as planned is booked; compare lists sites that search every operator. When nothing leaves in time, the next few departures after it are listed.",
+        "operationId": "post_api_journey_options",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "csrf_token": {
+                    "description": "From GET /api/me. Browser sessions only.",
+                    "type": "string"
+                  },
+                  "destination": {
+                    "properties": {
+                      "lat": {
+                        "maximum": 90,
+                        "minimum": -90,
+                        "type": "number"
+                      },
+                      "lon": {
+                        "maximum": 180,
+                        "minimum": -180,
+                        "type": "number"
+                      },
+                      "name": {
+                        "maxLength": 200,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ],
+                    "type": "object"
+                  },
+                  "hours": {
+                    "default": 24,
+                    "maximum": 72,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "mode": {
+                    "description": "The leg's mode as planned.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "operator": {
+                    "description": "Who runs the leg as planned, to say where that ride is booked.",
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "origin": {
+                    "properties": {
+                      "lat": {
+                        "maximum": 90,
+                        "minimum": -90,
+                        "type": "number"
+                      },
+                      "lon": {
+                        "maximum": 180,
+                        "minimum": -180,
+                        "type": "number"
+                      },
+                      "name": {
+                        "maxLength": 200,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon"
+                    ],
+                    "type": "object"
+                  },
+                  "planned_start": {
+                    "description": "When the leg as planned leaves, ISO 8601: the date its booking links ask for.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "when": {
+                    "description": "ISO 8601 time to list departures from; empty for now.",
+                    "maxLength": 40,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "destination",
+                  "origin"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "book": {
+                      "items": {
+                        "$ref": "#/components/schemas/JourneyLink"
+                      },
+                      "type": "array"
+                    },
+                    "compare": {
+                      "items": {
+                        "$ref": "#/components/schemas/JourneyLink"
+                      },
+                      "type": "array"
+                    },
+                    "problems": {
+                      "items": {
+                        "$ref": "#/components/schemas/JourneyProblem"
+                      },
+                      "type": "array"
+                    },
+                    "rides": {
+                      "items": {
+                        "$ref": "#/components/schemas/RideOption"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "book",
+                    "compare",
+                    "problems",
+                    "rides"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Every way to ride one leg",
         "tags": [
           "Journey"
         ]

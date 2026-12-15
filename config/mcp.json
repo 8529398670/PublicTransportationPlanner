@@ -4601,6 +4601,101 @@
       "annotations": {
         "destructiveHint": false,
         "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Every way to ride one leg"
+      },
+      "description": "Between two stops of a planned trip, every departure of every bus, train and ferry operator within hours of when (under 60 km: within 4 hours, with metros and trams), the same stretch by road, and estimated flights when it is far enough. Each ride has the links where it is booked, with the cities and date filled in where the seller's site takes them. book is where the leg as planned is booked; compare lists sites that search every operator. When nothing leaves in time, the next few departures after it are listed. Use it on each leg of a plan_journey itinerary. Nothing is booked: the links open the seller's site.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "properties": {
+              "lat": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              "name": {
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "hours": {
+            "default": 24,
+            "maximum": 72,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mode": {
+            "description": "The leg's mode as planned.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "operator": {
+            "description": "Who runs the leg as planned, to say where that ride is booked.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "origin": {
+            "properties": {
+              "lat": {
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              },
+              "name": {
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": "object"
+          },
+          "planned_start": {
+            "description": "When the leg as planned leaves, ISO 8601: the date its booking links ask for.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "when": {
+            "description": "ISO 8601 time to list departures from; empty for now.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "name": "ride_options",
+      "route": "POST /api/journey/options",
+      "title": "Every way to ride one leg"
+    },
+    {
+      "adminOnly": false,
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false,
         "readOnlyHint": false,
         "title": "Test a routing engine"
       },

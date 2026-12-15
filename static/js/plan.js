@@ -9,6 +9,8 @@
 // - "Keep this leg" fixes it and plans the rest of the trip round it;
 // - "Replan from here" starts the trip again at that leg, at its time --
 //   for when the bus never came.
+// Under each leg, rideoptions.js shows where to book it and every other way to
+// ride it.
 // "Get me to the network" lists the busiest stops in reach of the start and
 // the ride to each, for when nothing else works.
 const Plan = {
@@ -597,6 +599,7 @@ const Plan = {
 
   render() {
     const result = this.result;
+    RideOptions.reset();
     const holder = Dom.get( "plan-results" );
     const parts = [];
     const problems = Dom.get( "plan-problems" );
@@ -614,6 +617,8 @@ const Plan = {
         parts.push( Dom.el( "p" , { class: "text-body-secondary" , text: I18n.get( "plan.nothing" ) } ) );
         return;
       }
+      // A saved trip opens as one stretch even when it had stops between.
+      if ( !gap.fixed && this.lastAsk && this.lastAsk.points.length === result.gaps.length + 1 ) parts.push( RideOptions.stretch( gap , g , this.lastAsk ) );
       gap.itineraries.forEach( ( it , i ) => parts.push( this.card( it , g , i ) ) );
     } );
     if ( many && result.trip ) parts.unshift( this.summary( result.trip ) );
@@ -687,9 +692,16 @@ const Plan = {
     return parts.length ? parts.join( " + " ) : I18n.get( "plan.fare_unknown" );
   },
 
+  // Whether a ticket in the trip has no known fare, so its total leaves it out.
+  // (The best-time card's options come with no legs.)
+  unpriced( it ) {
+    return ( it.legs || [] ).some( ( leg ) => !leg.cost && [ "transit" , "water" , "flight" ].includes( leg.family ) );
+  },
+
   headline( it ) {
     const transfers = it.transfers === 1 ? I18n.get( "plan.one_transfer" ) : it.transfers + " " + I18n.get( "plan.transfers" );
-    return this.clock( it.start ) + " → " + this.clock( it.end , it.start ) + " · " + this.duration( it.seconds ) + " · " + this.costs( it.costs ) + " · " + transfers;
+    return this.clock( it.start ) + " → " + this.clock( it.end , it.start ) + " · " + this.duration( it.seconds ) + " · " + this.costs( it.costs )
+      + ( Object.keys( it.costs ).length && this.unpriced( it ) ? " " + I18n.get( "plan.plus_tickets" ) : "" ) + " · " + transfers;
   },
 
   legLabel( leg ) {
@@ -707,7 +719,7 @@ const Plan = {
     if ( it.sources.includes( "bridge" ) ) badges.push( Dom.badge( I18n.get( "plan.badge_bridge" ) , "info" ) );
     it.sources.filter( ( s ) => s !== "bridge" ).forEach( ( s ) => badges.push( Dom.badge( I18n.get( "sources." + s ) || s , "light" ) ) );
     const header = Dom.el( "button" , {
-      class: "btn btn-link text-start text-decoration-none text-body w-100 p-0",
+      class: "btn btn-link text-start text-wrap text-decoration-none text-body w-100 p-0",
       attrs: { type: "button" , "aria-expanded": selected ? "true" : "false" },
       children: [
         Dom.el( "div" , { class: "fw-semibold" , text: this.headline( it ) } ),
@@ -769,7 +781,9 @@ const Plan = {
         } ) ) ) } ) );
     }
     const actions = [];
-    leg.links.forEach( ( link ) => actions.push( Dom.el( "a" , {
+    // A timetabled leg's links are its booking buttons, drawn by RideOptions.
+    const timed = [ "transit" , "water" , "flight" ].includes( leg.family );
+    if ( !timed ) leg.links.forEach( ( link ) => actions.push( Dom.el( "a" , {
       class: "btn btn-sm btn-outline-primary",
       attrs: { href: link.url , target: "_blank" , rel: "noopener noreferrer" },
       children: [ Dom.el( "i" , { class: "bi bi-box-arrow-up-right me-1" , attrs: { "aria-hidden": "true" } } ) , Dom.el( "span" , { text: link.label } ) ],
@@ -806,6 +820,7 @@ const Plan = {
         on: { click: () => this.logPaid( leg ) },
       } ) );
     }
+    if ( leg.family !== "walk" ) lines.push( RideOptions.block( it , g , i , l ) );
     lines.push( Dom.el( "div" , { class: "d-flex flex-wrap gap-1 mt-2" , children: actions } ) );
     return Dom.el( "li" , { class: "list-group-item px-0" , children: lines } );
   },

@@ -1273,6 +1273,7 @@ plan:
   whole_trip: "The whole trip"
   save: "Save trip"
   fare_unknown: "fare unknown"
+  plus_tickets: "+ tickets"
   one_transfer: "1 change"
   transfers: "changes"
   badge_cash: "Cash"
@@ -1295,6 +1296,34 @@ plan:
   undo_swap: "Change a ride"
   undo_replan: "Replan"
   map_help: "Tap the map to set the place you are editing."
+
+# Under each leg of a planned trip: booking and every other way to ride it
+# (static/js/rideoptions.js).
+ride_options:
+  book: "Book this ride:"
+  compare: "Compare all sellers:"
+  # {from} and {to} are two points of the trip.
+  stretch: "Every way from {from} to {to}"
+  all_stretch: "Found:"
+  loading_stretch: "Finding every bus, train, ferry and flight..."
+  loading: "Finding every way to ride this leg..."
+  failed: "Could not look up the other ways to ride this leg."
+  retry: "Try again"
+  none: "No other ways found for this leg."
+  all: "All ways to ride this leg:"
+  show_all: "Show all {count}"
+  direct: "direct"
+  station_rides: "ticket + {cost} for rides to the stations"
+  use: "Use this"
+  too_early: "Leaves before your last ride gets in"
+  too_late: "Gets in after your next ride leaves"
+  missed: "The times no longer connect: pick another departure for one of the legs."
+  kind_bus: "Bus"
+  kind_train: "Train"
+  kind_metro: "Metro and tram"
+  kind_ferry: "Ferry"
+  kind_flight: "Flight"
+  kind_road: "By road"
 
 # The Saved trips screen and the save prompt (static/js/trips.js).
 trips:

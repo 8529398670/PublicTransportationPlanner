@@ -17,8 +17,9 @@ from app.apidocs import QUERY , Reply , route
 from app.apidocs import Request as RequestType
 from app.journey import compose , fares , road
 from app.journey.model import MODES , Place
+from app.journey.options import ride_options
 from app.journey.setup import sources_for
-from app.journey.shapes import CostOut , ItineraryOut , LegOut , PlaceOut , itinerary_out
+from app.journey.shapes import CostOut , ItineraryOut , LegOut , LinkOut , PlaceOut , itinerary_out
 from app.routes.helpers import Refused
 
 Mode = Literal[ tuple( MODES ) ]  # type: ignore[valid-type]
@@ -135,6 +136,60 @@ def plan_journey( request: Request , body: PlanRequest ) -> PlanReply:
                        itineraries=[ itinerary_out( it ) for it in gap.itineraries ] ) for gap in plan.gaps ] ,
         trip=itinerary_out( plan.trip ) if plan.trip else None ,
         problems=[ ProblemOut( source=p.source , message=p.message ) for p in plan.problems ] ,
+    )
+
+
+class OptionsRequest( RequestType ):
+    origin: PlaceIn
+    destination: PlaceIn
+    when: Annotated[ str , Meta( max_length=40 , description="ISO 8601 time to list departures from; empty for now." ) ] = ""
+    hours: Annotated[ int , Meta( ge=1 , le=72 , extra={ "error": "hours must be 1-72" } ) ] = 24
+    operator: Annotated[ str , Meta( max_length=200 , description="Who runs the leg as planned, to say where that ride is booked." ) ] = ""
+    mode: Annotated[ str , Meta( max_length=40 , description="The leg's mode as planned." ) ] = ""
+    planned_start: Annotated[ str , Meta( max_length=40 , description="When the leg as planned leaves, ISO 8601: the date its booking links ask for." ) ] = ""
+
+
+class RideOut( Reply ):
+    """One departure (or ride by road) that covers the leg, and where to book it."""
+
+    api_name: ClassVar[ str ] = "RideOption"
+    kind: Literal[ "bus" , "train" , "metro" , "ferry" , "flight" , "road" ]
+    operator: str
+    line: str
+    itinerary: ItineraryOut
+    book: list[ LinkOut ]
+
+
+class OptionsReply( Reply ):
+    rides: list[ RideOut ]
+    book: list[ LinkOut ]
+    compare: list[ LinkOut ]
+    problems: list[ ProblemOut ]
+
+
+@route(
+    "POST /api/journey/options" , summary="Every way to ride one leg" , tag="Journey" ,
+    description="Between two stops of a planned trip, every departure of every bus, train and ferry operator within hours of "
+    "when (under 60 km: within 4 hours, with metros and trams), the same stretch by road, and estimated flights when it is "
+    "far enough. Each ride has the links where it is booked, with the cities and date filled in where the seller's site "
+    "takes them. book is where the leg as planned is booked; compare lists sites that search every operator. "
+    "When nothing leaves in time, the next few departures after it are listed." ,
+    mcp_note="Use it on each leg of a plan_journey itinerary. Nothing is booked: the links open the seller's site." ,
+    mcp="ride_options" , read_only=True , errors=( 400 , ) ,
+)
+def list_ride_options( request: Request , body: OptionsRequest ) -> OptionsReply:
+    ends = [ Place( name=p.name or f"{p.lat:.5f}, {p.lon:.5f}" , lat=p.lat , lon=p.lon ) for p in ( body.origin , body.destination ) ]
+    found = ride_options( sources_for( request ) , ends[ 0 ] , ends[ 1 ] , when=_check_when( body.when ) , hours=body.hours ,
+                          operator=body.operator , planned_start=_check_when( body.planned_start ) , mode=body.mode )
+
+    def out( items ) -> list[ LinkOut ]:
+        return [ LinkOut( label=link.label , url=link.url ) for link in items ]
+
+    return OptionsReply(
+        rides=[ RideOut( kind=ride.kind , operator=ride.operator , line=ride.line , itinerary=itinerary_out( ride.itinerary ) ,
+                         book=out( ride.book ) ) for ride in found.rides ] ,
+        book=out( found.book ) , compare=out( found.compare ) ,
+        problems=[ ProblemOut( source=p.source , message=p.message ) for p in found.problems ] ,
     )
 
 

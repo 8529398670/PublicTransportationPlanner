@@ -106,6 +106,7 @@ Every tool POST /mcp offers. Written by scripts/api_docs.sh from the registered 
 | [`revoke_my_other_sessions`](#revoke_my_other_sessions) | [`POST /api/account/sessions/revoke-others`](api.md#post-apiaccountsessionsrevoke-others) | any key | Sign out all your devices |
 | [`revoke_my_session`](#revoke_my_session) | [`POST /api/account/sessions/{session_id}/revoke`](api.md#post-apiaccountsessionssession_idrevoke) | any key | Sign out one of your devices |
 | [`revoke_my_session_bulk`](#revoke_my_session_bulk) | [`POST /api/bulk/account/sessions/revoke`](api.md#post-apibulkaccountsessionsrevoke) | any key | Sign out one of your devices, for many at once |
+| [`ride_options`](#ride_options) | [`POST /api/journey/options`](api.md#post-apijourneyoptions) | any key | Every way to ride one leg |
 | [`routing_engine_test`](#routing_engine_test) | [`POST /api/providers/{engine}/test`](api.md#post-apiprovidersenginetest) | any key | Test a routing engine |
 | [`routing_engines`](#routing_engines) | [`GET /api/providers`](api.md#get-apiproviders) | any key | Routing engines and your keys |
 | [`search_places`](#search_places) | [`GET /api/places/search`](api.md#get-apiplacessearch) | any key | Search places |
@@ -1879,6 +1880,34 @@ Runs revoke_my_session once per item: items holds each call's arguments, shared 
 | `items` | array of object | yes |  | One entry per thing to change: its id, and any field that differs from shared. |
 | `items[].session_id` | string | yes |  | The device's id, from GET /api/account/sessions or GET /api/admin/users/{user_id}/sessions (list_my_sessions or admin_list_user_sessions over MCP). |
 | `shared` | object | no |  | Fields every item gets, unless the item sets its own. |
+
+## ride_options
+
+Between two stops of a planned trip, every departure of every bus, train and ferry operator within hours of when (under 60 km: within 4 hours, with metros and trams), the same stretch by road, and estimated flights when it is far enough. Each ride has the links where it is booked, with the cities and date filled in where the seller's site takes them. book is where the leg as planned is booked; compare lists sites that search every operator. When nothing leaves in time, the next few departures after it are listed. Use it on each leg of a plan_journey itinerary. Nothing is booked: the links open the seller's site.
+
+|  |  |
+|---|---|
+| Route | [`POST /api/journey/options`](api.md#post-apijourneyoptions) |
+| Read only | yes |
+| Destructive | no |
+
+**Arguments**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `destination` | object | yes |  |  |
+| `destination.lat` | number | yes | -90 to 90 |  |
+| `destination.lon` | number | yes | -180 to 180 |  |
+| `destination.name` | string | no | at most 200 characters |  |
+| `hours` | integer | no | 1 to 72; default `24` |  |
+| `mode` | string | no | at most 40 characters | The leg's mode as planned. |
+| `operator` | string | no | at most 200 characters | Who runs the leg as planned, to say where that ride is booked. |
+| `origin` | object | yes |  |  |
+| `origin.lat` | number | yes | -90 to 90 |  |
+| `origin.lon` | number | yes | -180 to 180 |  |
+| `origin.name` | string | no | at most 200 characters |  |
+| `planned_start` | string | no | at most 40 characters | When the leg as planned leaves, ISO 8601: the date its booking links ask for. |
+| `when` | string | no | at most 40 characters | ISO 8601 time to list departures from; empty for now. |
 
 ## routing_engine_test
 

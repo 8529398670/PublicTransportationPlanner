@@ -64,6 +64,9 @@ def _leg( raw: dict[ str , Any ] , origin: Place , destination: Place ) -> Leg:
     links = []
     if timed and raw.get( "agencyFareUrl" ):
         links.append( Link( label=f"Fares: {raw.get( 'agencyName' ) or 'operator'}" , url=raw[ "agencyFareUrl" ] ) )
+    site = raw.get( "agencyUrl" ) or ""
+    if timed and site.startswith( "http" ) and "//example." not in site and site != raw.get( "agencyFareUrl" ):
+        links.append( Link( label=raw.get( "agencyName" ) or "Operator" , url=site ) )
     return Leg(
         mode=mode ,
         origin=_place( raw.get( "from" , {} ) , origin ) ,
@@ -86,8 +89,9 @@ def _leg( raw: dict[ str , Any ] , origin: Place , destination: Place ) -> Leg:
 def plan( base_url: str , origin: Place , destination: Place , * , when: str = "" , arrive_by: bool = False ,
           transit_modes: list[ str ] | None = None , car_access: bool = True , rental_access: bool = False ,
           max_access_seconds: int = 3600 , max_walk_seconds: int = 1200 , count: int = 5 ,
-          timeout: float = 25.0 ) -> list[ Itinerary ]:
-    """Itineraries from origin to destination, soonest first."""
+          window_seconds: int = 0 , timeout: float = 25.0 ) -> list[ Itinerary ]:
+    """Itineraries from origin to destination, soonest first: at least count
+    of them, and every one leaving within window_seconds when that is given."""
     access = [ "WALK" ] + ( [ "CAR" ] if car_access else [] ) + ( [ "RENTAL" ] if rental_access else [] )
     params: list[ tuple[ str , Any ] ] = [
         ( "fromPlace" , f"{origin.lat:.6f},{origin.lon:.6f}" ) ,
@@ -101,6 +105,8 @@ def plan( base_url: str , origin: Place , destination: Place , * , when: str = "
     ]
     if when:
         params.append( ( "time" , when ) )
+    if window_seconds:
+        params.append( ( "searchWindow" , window_seconds ) )
     if arrive_by:
         params.append( ( "arriveBy" , "true" ) )
     if transit_modes:

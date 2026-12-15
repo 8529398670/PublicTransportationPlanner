@@ -18,7 +18,10 @@ Then open **Plan a trip** (the first screen).
 - **Each stretch** between two points is either planned for you, or fixed: pick the mode (tuk-tuk, ferry, hitch...), and optionally how long it takes, what it costs, the currency and whether it is cash.
 - **Main ride:** pick train, long-distance bus or ferry and the planner finds the nearest stations of that kind at each end (Huber Heights to Olympia by train: Cincinnati Union Terminal), plans the long ride between them, and plans getting to and from them by everything else: local bus, a ride, a walk.
 - **Willing to use:** tick the modes you will take. Rides (taxi, rideshare, tuk-tuk...) default to what is usual where you are.
+- **Every way from A to B:** above the results, every departure of every operator for the whole stretch, with its times and where to book it. **Use this** adds one to the ways to go.
 - **Results:** each way to go is a card with a timeline of its legs. Open one to see every leg, its times, its fare (estimated where nobody quotes one), links to book or hail it, and:
+  - **Book this ride:** the operator's own site (Greyhound and FlixBus open with the cities and date filled in), and **Compare all sellers:** Wanderu (U.S.), Rome2Rio and Google Maps.
+  - **All ways to ride this leg:** every bus, train, ferry and flight that covers it, by operator, with its times and booking link, and the ride by road. **Use this** puts one in the trip. It covers the next 24 hours from 6 hours before the planned time (4 hours for legs under 60 km). Flights here are estimates.
   - **Or:** other rides for the same stretch, already priced; one press swaps them in.
   - **Keep this leg:** fixes it and plans the rest of the trip round it.
   - **Replan from here:** starts again from that leg, at its time, for when the bus never came.
@@ -84,12 +87,13 @@ The schedule and price sources (SerpApi, Travelpayouts, AeroDataBox, Aviationsta
 
 - `app/journey/compose.py`: plans each stretch from every source in parallel, the main-ride and off-network bridges, timing (rides back-scheduled to meet the first timetabled departure), de-duplication and ranking.
 - `app/journey/transitous.py`, `here_transit.py`, `google_transit.py`, `flights.py`, `road.py`: one module per source, each turning its answers into `app/journey/model.py`'s legs and itineraries.
+- `app/journey/options.py`, `booking.py`: every way to ride one leg (`POST /api/journey/options`), and the booking links for each.
 - `app/roads/`: the road engines and their keys (from Backroad Route Finder).
 - `app/live/`: the live and price sources (Amtraker, flight schedules, flight and Amtrak fares), keyed like the road engines (`kind: data`).
 - `app/journey/watching.py`, `app/models/observations.py`, `watches.py`, `outlook.py`: watched trips, what each check saw, and the price outlook; the `watch-trips` job runs due watches every 30 minutes.
 - `app/models/paid_fares.py`, `trips.py`, `fares.py`: what you paid, saved trips, your fare overrides.
 - `app/routes/journey.py`, `places.py`: the API (`config/api.md`); every route is also an MCP tool (`plan_journey`, `sweep_journey`, `ways_to_network`, `local_rides`, `search_places`, `resolve_place`, and the trips, watches, observations, paid-fares and fares tools).
-- `static/js/plan.js`, `sweep.js`, `tripmap.js`: the Plan screen, the best-time sweep and the map (Leaflet over OpenStreetMap tiles); `trips.js`, `history.js`, `paid.js`, `fares.js`: the other screens.
+- `static/js/plan.js`, `rideoptions.js`, `sweep.js`, `tripmap.js`: the Plan screen, the best-time sweep and the map (Leaflet over OpenStreetMap tiles); `trips.js`, `history.js`, `paid.js`, `fares.js`: the other screens.
 
 Built from the python-webserver template: sign-in by login link, optional passwords and two-factor, everything stored encrypted in SQLite.
 

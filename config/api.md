@@ -5235,6 +5235,7 @@ The disk, and each instance's share
 |---|---|---|---|
 | GET | [`/api/journey/local`](#get-apijourneylocal) | Local rides and fares | browser session or API key, anyone signed in |
 | POST | [`/api/journey/network`](#post-apijourneynetwork) | Ways onto the network | browser session or API key, anyone signed in |
+| POST | [`/api/journey/options`](#post-apijourneyoptions) | Every way to ride one leg | browser session or API key, anyone signed in |
 | POST | [`/api/journey/plan`](#post-apijourneyplan) | Plan a trip | browser session or API key, anyone signed in |
 | POST | [`/api/journey/sweep`](#post-apijourneysweep) | Find the best time to go | browser session or API key, anyone signed in |
 
@@ -5298,6 +5299,46 @@ From a point, the busiest transit stops in reach and the ride to each, quickest 
 |---|---|---|---|---|
 | `hubs` | array of [`NetworkHub`](#networkhub) | yes |  |  |
 | `problem` | string | no |  |  |
+
+### POST /api/journey/options
+
+Every way to ride one leg
+
+Between two stops of a planned trip, every departure of every bus, train and ferry operator within hours of when (under 60 km: within 4 hours, with metros and trams), the same stretch by road, and estimated flights when it is far enough. Each ride has the links where it is booked, with the cities and date filled in where the seller's site takes them. book is where the leg as planned is booked; compare lists sites that search every operator. When nothing leaves in time, the next few departures after it are listed.
+
+|  |  |
+|---|---|
+| Who may call | browser session or API key, anyone signed in |
+| MCP tool | [`ride_options`](mcp.md#ride_options) |
+| Errors | 400, 401, 403, 429, 503 |
+
+**Request body**
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `csrf_token` | string | no |  | From GET /api/me. Browser sessions only. |
+| `destination` | object | yes |  |  |
+| `destination.lat` | number | yes | -90 to 90 |  |
+| `destination.lon` | number | yes | -180 to 180 |  |
+| `destination.name` | string | no | at most 200 characters |  |
+| `hours` | integer | no | 1 to 72; default `24` |  |
+| `mode` | string | no | at most 40 characters | The leg's mode as planned. |
+| `operator` | string | no | at most 200 characters | Who runs the leg as planned, to say where that ride is booked. |
+| `origin` | object | yes |  |  |
+| `origin.lat` | number | yes | -90 to 90 |  |
+| `origin.lon` | number | yes | -180 to 180 |  |
+| `origin.name` | string | no | at most 200 characters |  |
+| `planned_start` | string | no | at most 40 characters | When the leg as planned leaves, ISO 8601: the date its booking links ask for. |
+| `when` | string | no | at most 40 characters | ISO 8601 time to list departures from; empty for now. |
+
+**Reply 200**: Success
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `book` | array of [`JourneyLink`](#journeylink) | yes |  |  |
+| `compare` | array of [`JourneyLink`](#journeylink) | yes |  |  |
+| `problems` | array of [`JourneyProblem`](#journeyproblem) | yes |  |  |
+| `rides` | array of [`RideOption`](#rideoption) | yes |  |  |
 
 ### POST /api/journey/plan
 
@@ -7169,6 +7210,16 @@ One of these:
 | `login_links` | integer | yes |  |  |
 | `passwords` | integer | yes |  |  |
 | `sessions` | integer | yes |  |  |
+
+### RideOption
+
+| Field | Type | Required | Limits | Description |
+|---|---|---|---|---|
+| `book` | array of [`JourneyLink`](#journeylink) | yes |  |  |
+| `itinerary` | [`Itinerary`](#itinerary) | yes |  |  |
+| `kind` | string | yes | one of `bus`, `train`, `metro`, `ferry`, `flight`, `road` |  |
+| `line` | string | yes |  |  |
+| `operator` | string | yes |  |  |
 
 ### RotatedKey
 
