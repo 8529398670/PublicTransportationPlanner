@@ -10,7 +10,7 @@ from unittest import mock
 from app.core import db , encryption
 from app.models import provider_keys
 from app.roads import access as roads_access
-from app.roads.providers import ENGINES , Candidate , ProviderError
+from app.roads.providers import ENGINES , Candidate , ProviderError , ors
 
 KEY_ONE = "abcd1234efgh5678"
 KEY_TWO = "zyxw9876vuts5432"
@@ -70,6 +70,12 @@ class Drive( unittest.TestCase ):
         with self.fake( { "valhalla": ProviderError( "down" ) , "osrm": [ good ] } ):
             found = roads_access.drive( access() , self.POINTS )
         self.assertEqual( found , ( "osrm" , good ) )
+
+    def test_openrouteservice_is_asked_for_geojson( self ) -> None:
+        feature = { "geometry": { "coordinates": [ [ -82.99 , 39.96 ] , [ -83.06 , 40.29 ] ] } , "properties": { "summary": { "duration": 1200 , "distance": 40000 } } }
+        with mock.patch.object( ors , "request_json" , return_value={ "features": [ feature ] } ) as asked:
+            ors.fetch( self.POINTS , False , KEY_ONE , "https://ors.example" , 5.0 )
+        self.assertEqual( asked.call_args.kwargs[ "headers" ][ "Accept" ] , "application/geo+json" )
 
     def test_nothing_usable_or_nothing_answering_is_none( self ) -> None:
         self.assertIsNone( roads_access.drive( access( urls={ "valhalla": "" , "osrm": "" , "ors": "" , "graphhopper": "" } ) , self.POINTS ) )
